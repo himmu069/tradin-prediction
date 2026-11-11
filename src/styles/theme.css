@@ -1,0 +1,69 @@
+/**
+ * Consolidated Design System Theme Tokens
+ * Harmonizes:
+ * - Module A: Whalepath Cyber-Violet Terminal (#090514, #130c24, #c4b5fd, #8b5cf6)
+ * - Module B: ChainScope Institutional Suite (#080D1A, #0A0F1D, #131d31, #2563eb, #10b981)
+ * - Module C: WalletWatch Pro Trading Terminal (#07060c, #0c0a17, #120e24, #a855f7)
+ */
+
+:root {
+  /* =========================================================================
+     CORE PALETTE: VOID OBSIDIAN & MIDNIGHT SLATE
+     ========================================================================= */
+  --bg-page: #080D1A;
+  --bg-header: #0A0F1D;
+  --bg-card: #0F172A;
+  --bg-card-subtle: #131D31;
+  --bg-card-cyber: #130C24;
+  --bg-input: #060913;
+  --bg-terminal: #07060C;
+
+  /* =========================================================================
+     BORDERS & AMBIENT SURFACES
+     ========================================================================= */
+  --border-subtle: rgba(51, 65, 85, 0.4);
+  --border-medium: rgba(71, 85, 105, 0.6);
+  --border-cyber: #281A49;
+  --border-neon-purple: rgba(168, 85, 247, 0.4);
+  --border-active: #3B82F6;
+
+  /* =========================================================================
+     BRAND & ACCENT HUES
+     ========================================================================= */
+  --accent-blue: #3B82F6;
+  --accent-purple: #A855F7;
+  --accent-violet: #8B5CF6;
+  --accent-lavender: #C4B5FD;
+  --accent-cyan: #38BDF8;
+
+  /* =========================================================================
+     TRADING SIGNALS & SENTIMENT
+     ========================================================================= */
+  --signal-gain: #10B981;
+  --signal-gain-bg: rgba(16, 185, 129, 0.12);
+  --signal-gain-border: rgba(16, 185, 129, 0.3);
+
+  --signal-loss: #F43F5E;
+  --signal-loss-bg: rgba(244, 63, 94, 0.12);
+  --signal-loss-border: rgba(244, 63, 94, 0.3);
+
+  --signal-whale: #F59E0B;
+  --signal-whale-bg: rgba(245, 158, 11, 0.12);
+  --signal-whale-border: rgba(245, 158, 11, 0.3);
+
+  /* =========================================================================
+     TYPOGRAPHY
+     ========================================================================= */
+  --text-primary: #F8FAFC;
+  --text-secondary: #94A3B8;
+  --text-muted: #64748B;
+  --text-cyber: #C4B5FD;
+
+  /* =========================================================================
+     EFFECTS & SHADOWS
+     ========================================================================= */
+  --glow-purple: 0 0 20px rgba(168, 85, 247, 0.25);
+  --glow-blue: 0 0 20px rgba(59, 130, 246, 0.25);
+  --glow-green: 0 0 20px rgba(16, 185, 129, 0.25);
+}
+
