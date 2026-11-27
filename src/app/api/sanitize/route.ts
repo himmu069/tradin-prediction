@@ -1,41 +1,54 @@
-import { NextRequest, NextResponse } from 'next/server';
+import { NextRequest, NextResponse } from "next/server";
+import { z } from "zod";
+import { sanitizeRecordsBatch } from "@/lib/resilience";
 
-export async function POST(req: NextRequest) {
-  const body = await req.json().catch(() => ({}));
-  const records = Array.isArray(body.records) ? body.records : [body];
+const SanitizeRequestSchema = z.object({
+  records: z.array(z.unknown()).min(1, "records array must contain at least 1 item"),
+  schemaType: z.string().optional(),
+  source: z.string().optional(),
+});
 
-  let accepted = 0;
-  let quarantined = 0;
-  const quarantinedRecords: Array<{ reason: string; source: string; record: unknown }> = [];
-
-  for (const rec of records) {
-    const str = JSON.stringify(rec);
-    const hasMalformedHex = /0x[0-9a-fA-F]*[^0-9a-fA-F\s"]/i.test(str);
-    const hasXSS = /<script|javascript:|onload=/i.test(str);
-    const hasSuspicious = str.includes('MALICIOUS') || str.includes('EXPLOIT') || hasMalformedHex || hasXSS;
-
-    if (hasSuspicious) {
-      quarantined++;
-      quarantinedRecords.push({
-        reason: hasMalformedHex
-          ? 'MALFORMED_HEX_HEADER: Invalid byte sequence'
-          : hasXSS
-          ? 'XSS_INJECTION_DETECTED: Script tags stripped'
-          : 'ZERO_TRUST_QUARANTINE_TRIGGERED: Anomaly detected',
-        source: 'Zero-Trust Pipeline Ingestion Gate',
-        record: rec,
-      });
-    } else {
-      accepted++;
-    }
+export async function POST(req: NextRequest): Promise<NextResponse> {
+  let rawBody: unknown;
+  try {
+    rawBody = await req.json();
+  } catch {
+    return NextResponse.json(
+      {
+        error: "INVALID_JSON",
+        message: "Request body must be valid JSON.",
+      },
+      { status: 400 }
+    );
   }
 
+  const normalizedBody = Array.isArray(rawBody)
+    ? { records: rawBody }
+    : rawBody && typeof rawBody === "object" && "records" in rawBody
+    ? rawBody
+    : { records: [rawBody] };
+
+  const parsed = SanitizeRequestSchema.safeParse(normalizedBody);
+  if (!parsed.success) {
+    return NextResponse.json(
+      {
+        error: "INVALID_REQUEST",
+        message: parsed.error.issues.map((i) => i.message).join("; "),
+      },
+      { status: 400 }
+    );
+  }
+
+  const result = sanitizeRecordsBatch(parsed.data.records, {
+    source: parsed.data.source ?? "Zero-Trust Pipeline Ingestion Gate",
+  });
+
   return NextResponse.json({
-    total: records.length,
-    accepted,
-    quarantined,
-    quarantinedRecords,
+    total: result.total,
+    accepted: result.accepted,
+    quarantined: result.quarantined,
+    acceptedRecords: result.acceptedRecords,
+    quarantinedRecords: result.quarantinedRecords,
     timestamp: Date.now(),
   });
 }
-

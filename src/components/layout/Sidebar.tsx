@@ -228,19 +228,23 @@ export function Sidebar({ currentModule }: SidebarProps) {
             </nav>
           </div>
 
-          {/* System Telemetry & Quick Diagnostics */}
+          {/* Honest Runtime Scope & Diagnostics Link */}
           <div className="px-3 pt-4 pb-2 border-t border-[#b2c8cd] mt-auto">
-            <div className="p-3 rounded-xl bg-[#f6f9f6] border border-[#b2c8cd] text-xs">
-              <div className="flex items-center justify-between text-[#101912] font-semibold mb-1">
-                <span>Cluster Node</span>
-                <span className="text-[#6b9e75] text-[10px] bg-[#6b9e75]/10 border border-[#6b9e75]/30 px-1.5 py-0.5 rounded font-mono font-bold">
-                  ACTIVE
-                </span>
+            <div className="p-3 rounded-xl bg-[#f6f9f6] border border-[#b2c8cd] text-xs space-y-1.5">
+              <div className="flex items-center justify-between text-[#101912] font-semibold">
+                <span>Runtime Scope</span>
+                <Link
+                  href="/diagnostics"
+                  onClick={() => setMobileOpen(false)}
+                  className="text-[#6b9e75] text-[10px] hover:underline font-mono font-bold"
+                >
+                  Live Probes &rarr;
+                </Link>
               </div>
               <div className="text-[11px] text-[#8aa2b2] font-mono space-y-0.5">
-                <div>Latency: 28ms</div>
-                <div>Block Height: 304,812,094</div>
-                <div>EVM Sanitizer: Ready</div>
+                <div>Chains: Solana &amp; Ethereum</div>
+                <div>Store: SQLite (node:sqlite)</div>
+                <div>Validation: Zod Quarantine</div>
               </div>
             </div>
           </div>

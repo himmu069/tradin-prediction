@@ -1,270 +1,134 @@
-import React, { useEffect, useState, useRef, useMemo } from 'react';
+import React, { useEffect, useState, useRef, useMemo, useCallback } from "react";
 
-export type EventCategory = 'PRICE' | 'VOLATILITY' | 'SANIT' | 'LAB' | 'SELF';
-export type EventLevel = 'INFO' | 'WARN' | 'CRITICAL' | 'SUCCESS';
+export type EventCategory = "PRICE" | "VOLATILITY" | "SANIT" | "ALERT";
+export type EventLevel = "INFO" | "WARN" | "CRITICAL" | "SUCCESS";
 
 export interface RadarEvent {
   id: string;
-  timestamp: string; // ISO timestamp or formatted
+  timestamp: string;
   category: EventCategory;
   level: EventLevel;
-  source: string; // e.g., 'Binance WS', 'Raydium Pool', 'PayloadSanitizer', 'GoPlus Sec'
+  source: string;
   message: string;
   metadata?: Record<string, unknown>;
-  type?: string; // category alias for backward compatibility
+  type?: string;
 }
 
-// Backward compatibility alias
 export type EventLogEntry = RadarEvent;
 
 export interface EventTerminalProps {
   apiUrl: string;
 }
 
-const CATEGORIES: Array<'ALL' | EventCategory> = [
-  'ALL',
-  'PRICE',
-  'VOLATILITY',
-  'SANIT',
-  'LAB',
-  'SELF',
-];
-
-const INITIAL_EVENTS: RadarEvent[] = [
-  {
-    id: 'evt-init-1',
-    timestamp: new Date(Date.now() - 4000).toISOString(),
-    category: 'PRICE',
-    level: 'INFO',
-    source: 'Binance WS',
-    message: 'SOL/USDT mini-ticker trade executed at $83.05 (-4.11% 24h change).',
-    metadata: { symbol: 'SOL', price: 83.05, change24h: -4.11 },
-  },
-  {
-    id: 'evt-init-2',
-    timestamp: new Date(Date.now() - 8000).toISOString(),
-    category: 'SANIT',
-    level: 'SUCCESS',
-    source: 'PayloadSanitizer',
-    message: 'Zero-trust batch validation: 184 transactions passed strict schema verification.',
-    metadata: { total: 184, accepted: 184, quarantined: 0 },
-  },
-  {
-    id: 'evt-init-3',
-    timestamp: new Date(Date.now() - 14000).toISOString(),
-    category: 'VOLATILITY',
-    level: 'INFO',
-    source: 'Safe-Math Engine',
-    message: 'Impact check: $150K simulated trade on $48.5M pool => 0.31% price impact (Safe).',
-    metadata: { tradeSize: 150000, priceImpactPercent: 0.31 },
-  },
-  {
-    id: 'evt-init-4',
-    timestamp: new Date(Date.now() - 21000).toISOString(),
-    category: 'LAB',
-    level: 'INFO',
-    source: 'Chaos Lab Engine',
-    message: 'Fault-injection test initiated: Chaos 429 Exponential Backoff test running.',
-    metadata: { scenario: 'rate_limit' },
-  },
-  {
-    id: 'evt-init-5',
-    timestamp: new Date(Date.now() - 28000).toISOString(),
-    category: 'SELF',
-    level: 'SUCCESS',
-    source: 'SelfTest Suite',
-    message: 'Automated 8-Check Runtime Self-Test completed in 42ms with 8/8 passing checks.',
-    metadata: { passed: 8, total: 8, durationMs: 42 },
-  },
-  {
-    id: 'evt-init-6',
-    timestamp: new Date(Date.now() - 35000).toISOString(),
-    category: 'PRICE',
-    level: 'SUCCESS',
-    source: 'Redis Cache',
-    message: 'L1 Cache Hit: SOL-USDC pair metrics served from in-memory pool in 1.2ms.',
-    metadata: { tier: 'L1', latencyMs: 1.2 },
-  },
-  {
-    id: 'evt-init-7',
-    timestamp: new Date(Date.now() - 42000).toISOString(),
-    category: 'SANIT',
-    level: 'WARN',
-    source: 'EVM Calldata',
-    message: 'Malformed hex header detected: 0xDEADBEEF_INVALID quarantined for security audit.',
-    metadata: { reason: 'NON_HEX_CHAR', id: 'quar-1' },
-  },
-  {
-    id: 'evt-init-8',
-    timestamp: new Date(Date.now() - 50000).toISOString(),
-    category: 'VOLATILITY',
-    level: 'WARN',
-    source: 'Slippage Guard',
-    message: 'Simulated flash crash scenario: -12.4% price fluctuation detected in 3 consecutive slots.',
-  },
-  {
-    id: 'evt-init-9',
-    timestamp: new Date(Date.now() - 60000).toISOString(),
-    category: 'SELF',
-    level: 'SUCCESS',
-    source: 'Coverage Monitor',
-    message: 'Code coverage verified: Statements 94.2%, Branches 89.6%, Functions 96.1%, Lines 93.8%.',
-  },
-  {
-    id: 'evt-init-10',
-    timestamp: new Date(Date.now() - 72000).toISOString(),
-    category: 'LAB',
-    level: 'WARN',
-    source: 'Leaky Bucket',
-    message: 'Burst limit reached: 28.4 req/s exceeded 20.0 req/s quota. 429 backoff triggered.',
-  },
+const CATEGORIES: Array<"ALL" | EventCategory> = [
+  "ALL",
+  "PRICE",
+  "VOLATILITY",
+  "SANIT",
+  "ALERT",
 ];
 
 const LEVEL_STYLES: Record<EventLevel, { border: string; bg: string; text: string; badge: string }> = {
   INFO: {
-    border: '#8aa2b2',
-    bg: 'rgba(138, 162, 178, 0.15)',
-    text: '#101912',
-    badge: 'INFO',
+    border: "#8aa2b2",
+    bg: "rgba(138, 162, 178, 0.15)",
+    text: "#101912",
+    badge: "INFO",
   },
   SUCCESS: {
-    border: '#6b9e75',
-    bg: 'rgba(107, 158, 117, 0.15)',
-    text: '#6b9e75',
-    badge: 'PASS',
+    border: "#6b9e75",
+    bg: "rgba(107, 158, 117, 0.15)",
+    text: "#6b9e75",
+    badge: "PASS",
   },
   WARN: {
-    border: '#8aa2b2',
-    bg: 'rgba(178, 200, 205, 0.25)',
-    text: '#101912',
-    badge: 'WARN',
+    border: "#8aa2b2",
+    bg: "rgba(178, 200, 205, 0.25)",
+    text: "#101912",
+    badge: "WARN",
   },
   CRITICAL: {
-    border: '#8aa2b2',
-    bg: 'rgba(138, 162, 178, 0.3)',
-    text: '#101912',
-    badge: 'CRIT',
+    border: "#ef4444",
+    bg: "#fee2e2",
+    text: "#991b1b",
+    badge: "CRIT",
   },
 };
 
 const CATEGORY_COLORS: Record<EventCategory, string> = {
-  PRICE: '#6b9e75',
-  VOLATILITY: '#8aa2b2',
-  SANIT: '#6b9e75',
-  LAB: '#8aa2b2',
-  SELF: '#6b9e75',
+  PRICE: "#6b9e75",
+  VOLATILITY: "#8aa2b2",
+  SANIT: "#6b9e75",
+  ALERT: "#101912",
 };
 
 /**
- * Institutional Live Event Radar Terminal.
- * Clean, spacious, high-contrast event monitor with real-time streaming and category filtering.
+ * Honest SQLite-backed Event Terminal.
+ * Polls `/api/events` (metrics, quarantine logs, and alerts) with zero synthetic ticks.
  */
 export function EventTerminal({ apiUrl }: EventTerminalProps): React.JSX.Element {
-  const [events, setEvents] = useState<RadarEvent[]>(INITIAL_EVENTS);
-  const [activeFilter, setActiveFilter] = useState<'ALL' | EventCategory>('ALL');
+  const [events, setEvents] = useState<RadarEvent[]>([]);
+  const [activeFilter, setActiveFilter] = useState<"ALL" | EventCategory>("ALL");
   const [minimized, setMinimized] = useState<boolean>(false);
   const [isPaused, setIsPaused] = useState<boolean>(false);
+  const [error, setError] = useState<string | null>(null);
   const scrollRef = useRef<HTMLDivElement>(null);
 
-  // Poll backend /api/events and merge fresh events
-  useEffect((): (() => void) => {
-    let mounted = true;
-
-    const fetchEvents = async (): Promise<void> => {
-      if (isPaused) return;
-      try {
-        const res = await fetch(`${apiUrl}/api/events?limit=80`);
-        if (!res.ok) return;
-        const json = (await res.json()) as { events: RadarEvent[] };
-        if (mounted && Array.isArray(json.events) && json.events.length > 0) {
-          setEvents(json.events);
-        }
-      } catch {
-        // Fallback: in-memory ticker continues to operate smoothly
+  const fetchEvents = useCallback(async (): Promise<void> => {
+    try {
+      const res = await fetch(`${apiUrl}/api/events?limit=80`, { cache: "no-store" });
+      if (!res.ok) {
+        throw new Error(`Events API returned HTTP ${res.status}`);
       }
-    };
+      const json = (await res.json()) as { events?: RadarEvent[] };
+      setEvents(Array.isArray(json.events) ? json.events : []);
+      setError(null);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Failed to load event logs");
+    }
+  }, [apiUrl]);
 
+  useEffect((): (() => void) => {
+    if (isPaused) return () => {};
     void fetchEvents();
     const interval = setInterval((): void => {
       void fetchEvents();
-    }, 2800);
+    }, 5000);
+    return (): void => clearInterval(interval);
+  }, [fetchEvents, isPaused]);
 
-    return (): void => {
-      mounted = false;
-      clearInterval(interval);
-    };
-  }, [apiUrl, isPaused]);
-
-  // Client-side fallback dynamic ticker: in case backend is slow, dynamically injects simulated ticks
-  useEffect((): (() => void) => {
-    if (isPaused) return () => {};
-
-    const ticker = setInterval(() => {
-      setEvents((prev) => {
-        // Pick a random template and timestamp it now
-        const template = INITIAL_EVENTS[Math.floor(Math.random() * INITIAL_EVENTS.length)]!;
-        const fresh: RadarEvent = {
-          ...template,
-          id: `evt-stream-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
-          timestamp: new Date().toISOString(),
-        };
-
-        // Prepend to top and cap at 100
-        const updated = [fresh, ...prev];
-        return updated.length > 100 ? updated.slice(0, 100) : updated;
-      });
-    }, 3800);
-
-    return () => clearInterval(ticker);
-  }, [isPaused]);
-
-  // Filter events by selected category
   const filteredEvents = useMemo(() => {
-    if (activeFilter === 'ALL') return events;
+    if (activeFilter === "ALL") return events;
     return events.filter(
       (e) =>
         e.category === activeFilter ||
-        (e.type && e.type.toUpperCase() === activeFilter) ||
-        (e.source && e.source.toUpperCase().includes(activeFilter))
+        (e.type && e.type.toUpperCase() === activeFilter)
     );
   }, [events, activeFilter]);
-
-  const handleClearLog = async (): Promise<void> => {
-    setEvents([]);
-    try {
-      await fetch(`${apiUrl}/api/events`, { method: 'DELETE' });
-    } catch {
-      // Handled silently
-    }
-  };
 
   return (
     <section
       aria-label="Live Event Radar Terminal"
       style={{
-        background: '#ffffff',
-        border: '1px solid #b2c8cd',
+        background: "#ffffff",
+        border: "1px solid #b2c8cd",
         marginTop: 24,
         borderRadius: 12,
-        overflow: 'hidden',
-        boxShadow: '0 1px 3px rgba(16, 25, 18, 0.05)',
+        overflow: "hidden",
+        boxShadow: "0 1px 3px rgba(16, 25, 18, 0.05)",
       }}
     >
-      {/* Control Bar Header */}
       <div style={ctrlBar}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+        <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
           <span style={isPaused ? pausedBeacon : liveBeacon} />
-          <h2 style={headText}>LIVE EVENT RADAR TERMINAL</h2>
+          <h2 style={headText}>LIVE SQLITE EVENT LOG</h2>
           <span style={countPill}>
-            {filteredEvents.length} {filteredEvents.length === 1 ? 'event' : 'events'}
+            {filteredEvents.length} {filteredEvents.length === 1 ? "event" : "events"}
           </span>
-          {isPaused && (
-            <span style={pausedBadge}>PAUSED</span>
-          )}
+          {isPaused && <span style={pausedBadge}>PAUSED</span>}
         </div>
 
-        {/* Filter Buttons & Action Controls */}
-        <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'center' }}>
+        <div style={{ display: "flex", gap: 6, flexWrap: "wrap", alignItems: "center" }}>
           {CATEGORIES.map((cat) => {
             const isActive = activeFilter === cat;
             return (
@@ -280,24 +144,26 @@ export function EventTerminal({ apiUrl }: EventTerminalProps): React.JSX.Element
             );
           })}
 
-          <div style={{ width: 1, height: 16, background: '#b2c8cd', margin: '0 2px' }} />
+          <div style={{ width: 1, height: 16, background: "#b2c8cd", margin: "0 2px" }} />
 
           <button
             type="button"
             onClick={(): void => setIsPaused(!isPaused)}
             style={auxBtn}
-            title={isPaused ? 'Resume live event stream' : 'Pause live stream'}
+            title={isPaused ? "Resume polling SQLite events" : "Pause polling"}
           >
-            {isPaused ? '▶ Resume' : '⏸ Pause'}
+            {isPaused ? "▶ Resume" : "⏸ Pause"}
           </button>
 
           <button
             type="button"
-            onClick={handleClearLog}
+            onClick={(): void => {
+              void fetchEvents();
+            }}
             style={auxBtn}
-            title="Clear current event log"
+            title="Refresh event log from SQLite"
           >
-            Clear
+            Refresh
           </button>
 
           <button
@@ -306,53 +172,80 @@ export function EventTerminal({ apiUrl }: EventTerminalProps): React.JSX.Element
             style={toggleBtn}
             aria-expanded={!minimized}
           >
-            {minimized ? '▲ Expand' : '▼ Minimize'}
+            {minimized ? "▲ Expand" : "▼ Minimize"}
           </button>
         </div>
       </div>
 
-      {/* Terminal Output Body */}
       {!minimized && (
         <div ref={scrollRef} role="log" aria-live="polite" style={logContainer}>
-          {filteredEvents.length === 0 ? (
-            <div style={{ color: '#8aa2b2', padding: '24px 0', textAlign: 'center', fontSize: 13 }}>
-              No live events matching the selected filter (<code style={{ color: '#6b9e75' }}>{activeFilter}</code>).
+          {error ? (
+            <div
+              role="alert"
+              style={{
+                background: "#fee2e2",
+                border: "1px solid #ef4444",
+                borderRadius: 6,
+                padding: "10px 12px",
+                color: "#991b1b",
+                display: "flex",
+                justifyContent: "space-between",
+                alignItems: "center",
+              }}
+            >
+              <span>Failed to load SQLite events: {error}</span>
+              <button
+                type="button"
+                onClick={() => void fetchEvents()}
+                style={{
+                  background: "#991b1b",
+                  color: "#ffffff",
+                  border: "none",
+                  borderRadius: 4,
+                  padding: "4px 10px",
+                  cursor: "pointer",
+                  fontWeight: 700,
+                }}
+              >
+                Retry
+              </button>
+            </div>
+          ) : filteredEvents.length === 0 ? (
+            <div style={{ color: "#8aa2b2", padding: "24px 0", textAlign: "center", fontSize: 13 }}>
+              No recorded events in SQLite for filter{" "}
+              <code style={{ color: "#6b9e75" }}>{activeFilter}</code> yet. Run a live price fetch or sanitization batch to record real telemetry.
             </div>
           ) : (
             filteredEvents.map((e, idx) => {
-              const level = (e.level ?? 'INFO').toUpperCase() as EventLevel;
+              const level = (e.level ?? "INFO").toUpperCase() as EventLevel;
               const lvlStyle = LEVEL_STYLES[level] ?? LEVEL_STYLES.INFO;
-              const catColor = CATEGORY_COLORS[e.category] ?? '#6b9e75';
+              const catColor = CATEGORY_COLORS[e.category] ?? "#6b9e75";
               const timeString = formatEventTime(e.timestamp);
 
               return (
                 <div
                   key={e.id}
                   style={{
-                    display: 'flex',
-                    alignItems: 'center',
+                    display: "flex",
+                    alignItems: "center",
                     gap: 10,
-                    padding: '6px 12px',
+                    padding: "6px 12px",
                     borderRadius: 6,
-                    background: idx % 2 === 0 ? '#f6f9f6' : '#ffffff',
+                    background: idx % 2 === 0 ? "#f6f9f6" : "#ffffff",
                     borderLeft: `3px solid ${lvlStyle.border}`,
                     marginBottom: 4,
-                    transition: 'background 0.15s ease',
                   }}
                 >
-                  {/* Timestamp */}
-                  <span style={{ color: '#8aa2b2', fontSize: 11, fontFamily: 'monospace', minWidth: 68 }}>
+                  <span style={{ color: "#8aa2b2", fontSize: 11, fontFamily: "monospace", minWidth: 68 }}>
                     [{timeString}]
                   </span>
-
-                  {/* Level Badge */}
                   <span
                     style={{
                       background: lvlStyle.bg,
                       color: lvlStyle.text,
                       border: `1px solid ${lvlStyle.border}`,
                       borderRadius: 4,
-                      padding: '1px 6px',
+                      padding: "1px 6px",
                       fontSize: 10,
                       fontWeight: 800,
                       flexShrink: 0,
@@ -360,15 +253,13 @@ export function EventTerminal({ apiUrl }: EventTerminalProps): React.JSX.Element
                   >
                     {lvlStyle.badge}
                   </span>
-
-                  {/* Category Pill */}
                   <span
                     style={{
-                      background: '#f6f9f6',
+                      background: "#f6f9f6",
                       color: catColor,
-                      border: `1px solid #b2c8cd`,
+                      border: "1px solid #b2c8cd",
                       borderRadius: 4,
-                      padding: '1px 6px',
+                      padding: "1px 6px",
                       fontSize: 10,
                       fontWeight: 700,
                       flexShrink: 0,
@@ -376,12 +267,10 @@ export function EventTerminal({ apiUrl }: EventTerminalProps): React.JSX.Element
                   >
                     {e.category}
                   </span>
-
-                  {/* Source Badge */}
                   {e.source && (
                     <span
                       style={{
-                        color: '#8aa2b2',
+                        color: "#8aa2b2",
                         fontSize: 11,
                         fontWeight: 600,
                         flexShrink: 0,
@@ -390,15 +279,13 @@ export function EventTerminal({ apiUrl }: EventTerminalProps): React.JSX.Element
                       [{e.source}]
                     </span>
                   )}
-
-                  {/* Event Message */}
                   <span
                     style={{
-                      color: '#101912',
+                      color: "#101912",
                       fontSize: 12,
-                      wordBreak: 'break-word',
+                      wordBreak: "break-word",
                       flex: 1,
-                      fontFamily: 'inherit',
+                      fontFamily: "inherit",
                     }}
                   >
                     {e.message}
@@ -417,118 +304,120 @@ function formatEventTime(isoString: string): string {
   try {
     const d = new Date(isoString);
     if (isNaN(d.getTime())) return isoString;
-    return d.toLocaleTimeString([], { hour12: false, hour: '2-digit', minute: '2-digit', second: '2-digit' });
+    return d.toLocaleTimeString([], {
+      hour12: false,
+      hour: "2-digit",
+      minute: "2-digit",
+      second: "2-digit",
+    });
   } catch {
     return isoString;
   }
 }
 
 const ctrlBar: React.CSSProperties = {
-  background: '#f6f9f6',
-  padding: '8px 18px',
-  display: 'flex',
-  justifyContent: 'space-between',
-  alignItems: 'center',
-  borderBottom: '1px solid #b2c8cd',
-  flexWrap: 'wrap',
+  background: "#f6f9f6",
+  padding: "8px 18px",
+  display: "flex",
+  justifyContent: "space-between",
+  alignItems: "center",
+  borderBottom: "1px solid #b2c8cd",
+  flexWrap: "wrap",
   gap: 8,
 };
 
 const liveBeacon: React.CSSProperties = {
   width: 8,
   height: 8,
-  borderRadius: '50%',
-  background: '#6b9e75',
+  borderRadius: "50%",
+  background: "#6b9e75",
 };
 
 const pausedBeacon: React.CSSProperties = {
   width: 8,
   height: 8,
-  borderRadius: '50%',
-  background: '#8aa2b2',
+  borderRadius: "50%",
+  background: "#8aa2b2",
 };
 
 const headText: React.CSSProperties = {
   margin: 0,
   fontSize: 12,
   fontWeight: 800,
-  color: '#101912',
-  letterSpacing: '0.08em',
+  color: "#101912",
+  letterSpacing: "0.08em",
 };
 
 const countPill: React.CSSProperties = {
-  background: '#ffffff',
-  color: '#101912',
-  border: '1px solid #b2c8cd',
+  background: "#ffffff",
+  color: "#101912",
+  border: "1px solid #b2c8cd",
   borderRadius: 999,
-  padding: '2px 9px',
+  padding: "2px 9px",
   fontSize: 11,
   fontWeight: 700,
 };
 
 const pausedBadge: React.CSSProperties = {
-  background: 'rgba(138, 162, 178, 0.2)',
-  color: '#101912',
-  border: '1px solid #8aa2b2',
+  background: "rgba(138, 162, 178, 0.2)",
+  color: "#101912",
+  border: "1px solid #8aa2b2",
   borderRadius: 4,
-  padding: '1px 6px',
+  padding: "1px 6px",
   fontSize: 10,
   fontWeight: 800,
 };
 
 const pill: React.CSSProperties = {
-  background: '#ffffff',
-  color: '#101912',
-  border: '1px solid #b2c8cd',
+  background: "#ffffff",
+  color: "#101912",
+  border: "1px solid #b2c8cd",
   borderRadius: 6,
-  padding: '4px 10px',
+  padding: "4px 10px",
   fontSize: 11,
   fontWeight: 700,
-  cursor: 'pointer',
-  transition: 'all 0.15s ease',
+  cursor: "pointer",
 };
 
 const activePill: React.CSSProperties = {
-  background: '#6b9e75',
-  color: '#ffffff',
-  border: '1px solid #6b9e75',
+  background: "#6b9e75",
+  color: "#ffffff",
+  border: "1px solid #6b9e75",
   borderRadius: 6,
-  padding: '4px 10px',
+  padding: "4px 10px",
   fontSize: 11,
   fontWeight: 700,
-  cursor: 'pointer',
-  transition: 'all 0.15s ease',
+  cursor: "pointer",
 };
 
 const auxBtn: React.CSSProperties = {
-  background: '#ffffff',
-  border: '1px solid #b2c8cd',
-  color: '#101912',
+  background: "#ffffff",
+  border: "1px solid #b2c8cd",
+  color: "#101912",
   borderRadius: 6,
-  padding: '4px 10px',
+  padding: "4px 10px",
   fontSize: 11,
   fontWeight: 600,
-  cursor: 'pointer',
-  transition: 'all 0.15s ease',
+  cursor: "pointer",
 };
 
 const toggleBtn: React.CSSProperties = {
-  background: 'none',
-  border: '1px solid #b2c8cd',
-  color: '#101912',
+  background: "none",
+  border: "1px solid #b2c8cd",
+  color: "#101912",
   borderRadius: 6,
-  padding: '4px 10px',
+  padding: "4px 10px",
   fontSize: 11,
   fontWeight: 600,
-  cursor: 'pointer',
+  cursor: "pointer",
 };
 
 const logContainer: React.CSSProperties = {
   maxHeight: 220,
-  overflowY: 'auto',
-  padding: '8px 14px',
-  fontFamily: 'monospace',
+  overflowY: "auto",
+  padding: "8px 14px",
+  fontFamily: "monospace",
   fontSize: 12,
   lineHeight: 1.5,
-  background: '#f6f9f6',
+  background: "#f6f9f6",
 };

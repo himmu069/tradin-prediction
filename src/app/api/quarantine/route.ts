@@ -1,49 +1,86 @@
-import { NextResponse } from 'next/server';
+import { NextRequest, NextResponse } from "next/server";
+import {
+  clearQuarantineLogs,
+  countQuarantineLogs,
+  deleteQuarantineLog,
+  getQuarantineLogs,
+} from "@/lib/db";
 
-const QUARANTINE_VAULT = [
-  {
-    id: 'quar-1',
-    reason: 'MALFORMED_HEX_HEADER: Non-hex character inside calldata byte buffer (0xDEADBEEF_INVALID)',
-    source: 'EVM Mempool Watcher',
-    timestamp: Date.now() - 360000,
-  },
-  {
-    id: 'quar-2',
-    reason: 'XSS_INJECTION_DETECTED: Script tags injected in token symbol metadata (<script>alert(1)</script>)',
-    source: 'DEX Screener Ingestion Webhook',
-    timestamp: Date.now() - 720000,
-  },
-  {
-    id: 'quar-3',
-    reason: 'REENTRANCY_SIGNATURE_DETECTED: Recursive cross-contract callback without reentrancy guard',
-    source: 'Smart Contract Static Analyzer',
-    timestamp: Date.now() - 1440000,
-  },
-  {
-    id: 'quar-4',
-    reason: 'INTEGER_OVERFLOW_ATTEMPT: Unbounded mint amount detected (2^256 - 1)',
-    source: 'Solana Program Instruction Filter',
-    timestamp: Date.now() - 2880000,
-  },
-];
+export async function GET(req: NextRequest): Promise<NextResponse> {
+  try {
+    const { searchParams } = new URL(req.url);
+    const limitParam = Number(searchParams.get("limit") ?? "100");
+    const limit = Number.isFinite(limitParam) && limitParam > 0 ? Math.min(limitParam, 500) : 100;
 
-export async function GET() {
-  return NextResponse.json({
-    records: QUARANTINE_VAULT,
-    stats: {
-      totalQuarantined: QUARANTINE_VAULT.length,
-      lastQuarantineTimestamp: Date.now() - 360000,
-      activeQuarantineVault: 'Zero-Trust Isolation Chamber v2.1',
-    },
-  });
+    const rows = getQuarantineLogs(limit);
+    const totalQuarantined = countQuarantineLogs();
+
+    const records = rows.map((row) => ({
+      id: row.id,
+      reason: row.reason,
+      rawPayload: row.raw_payload,
+      source: "SQLite Quarantine Log",
+      createdAt: row.created_at,
+      timestamp: Date.parse(row.created_at) || Date.now(),
+    }));
+
+    return NextResponse.json({
+      records,
+      stats: {
+        totalQuarantined,
+        lastQuarantineTimestamp: records[0]?.timestamp ?? null,
+        activeQuarantineVault: "SQLite Quarantine Vault (node:sqlite)",
+      },
+    });
+  } catch (err) {
+    return NextResponse.json(
+      {
+        error: "DATABASE_ERROR",
+        message: err instanceof Error ? err.message : "Failed to load quarantine logs",
+      },
+      { status: 500 }
+    );
+  }
 }
 
-export async function DELETE() {
-  return NextResponse.json({
-    success: true,
-    message: 'Quarantine vault purged successfully',
-    purgedCount: QUARANTINE_VAULT.length,
-    remaining: 0,
-  });
-}
+export async function DELETE(req: NextRequest): Promise<NextResponse> {
+  try {
+    const { searchParams } = new URL(req.url);
+    const idParam = searchParams.get("id");
 
+    if (idParam !== null) {
+      const id = Number(idParam);
+      if (!Number.isInteger(id) || id <= 0) {
+        return NextResponse.json(
+          { error: "INVALID_ID", message: "id must be a positive integer" },
+          { status: 400 }
+        );
+      }
+      const deleted = deleteQuarantineLog(id);
+      const remaining = countQuarantineLogs();
+      return NextResponse.json({
+        success: true,
+        purgedCount: deleted,
+        remaining,
+      });
+    }
+
+    const purgedCount = clearQuarantineLogs();
+    const remaining = countQuarantineLogs();
+
+    return NextResponse.json({
+      success: true,
+      message: "Quarantine logs purged from SQLite",
+      purgedCount,
+      remaining,
+    });
+  } catch (err) {
+    return NextResponse.json(
+      {
+        error: "DATABASE_ERROR",
+        message: err instanceof Error ? err.message : "Failed to purge quarantine logs",
+      },
+      { status: 500 }
+    );
+  }
+}

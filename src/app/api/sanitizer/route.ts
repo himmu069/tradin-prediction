@@ -1,28 +1,73 @@
-import { NextRequest, NextResponse } from 'next/server';
+import { NextRequest, NextResponse } from "next/server";
+import { z } from "zod";
+import { insertQuarantineLog } from "@/lib/db";
 
-export async function POST(req: NextRequest) {
-  const body = await req.json().catch(() => ({}));
-  const rawInput = body.input ?? '';
+const SanitizerInputSchema = z.object({
+  input: z.string(),
+});
 
-  // Detection logic for malformed hex, injection, reentrancy
-  const containsMalformedHex = /0x[0-9a-fA-F]*[^0-9a-fA-F\s]/i.test(rawInput);
-  const containsXSS = /<script|javascript:|onload=/i.test(rawInput);
-  const isSuspicious = containsMalformedHex || containsXSS || rawInput.includes('MALICIOUS');
+export async function POST(req: NextRequest): Promise<NextResponse> {
+  let body: unknown;
+  try {
+    body = await req.json();
+  } catch {
+    return NextResponse.json(
+      { error: "INVALID_JSON", message: "Request body must be valid JSON" },
+      { status: 400 }
+    );
+  }
+
+  const parsed = SanitizerInputSchema.safeParse(body);
+  if (!parsed.success) {
+    const row = insertQuarantineLog(
+      body,
+      "Schema validation failed: expected { input: string }"
+    );
+    return NextResponse.json(
+      {
+        timestamp: new Date().toISOString(),
+        sanitized: false,
+        quarantined: true,
+        quarantinedId: row.id,
+        threatsDetected: ["INVALID_SCHEMA"],
+        safeForExecution: false,
+      },
+      { status: 400 }
+    );
+  }
+
+  const rawInput = parsed.data.input;
+  const threatsDetected: string[] = [];
+
+  if (/0x[0-9a-fA-F]*[^0-9a-fA-F\s"'\],}:]/i.test(rawInput)) {
+    threatsDetected.push("MALFORMED_HEX_HEADER");
+  }
+  if (/<script|javascript:|onload=|onerror=/i.test(rawInput)) {
+    threatsDetected.push("XSS_INJECTION_DETECTED");
+  }
+  if (/\b(MALICIOUS|EXPLOIT)\b/i.test(rawInput)) {
+    threatsDetected.push("SUSPICIOUS_KEYWORD_DETECTED");
+  }
+
+  const isSuspicious = threatsDetected.length > 0;
+  let quarantinedId: number | undefined;
+  if (isSuspicious) {
+    const row = insertQuarantineLog(
+      { input: rawInput },
+      `Text sanitizer blocked payload: ${threatsDetected.join(", ")}`
+    );
+    quarantinedId = row.id;
+  }
 
   return NextResponse.json({
     timestamp: new Date().toISOString(),
     sanitized: !isSuspicious,
     quarantined: isSuspicious,
-    cleanOutput: rawInput.replace(/[^a-zA-Z0-9_\-\s.,:]/g, ''),
-    threatsDetected: isSuspicious ? ['MALFORMED_HEX_HEADER', 'ZERO_TRUST_QUARANTINE_TRIGGERED'] : [],
+    quarantinedId,
+    cleanOutput: isSuspicious
+      ? rawInput.replace(/[^a-zA-Z0-9_\-\s.,:]/g, "")
+      : rawInput,
+    threatsDetected,
     safeForExecution: !isSuspicious,
-    goPlusAudit: {
-      isHoneypot: false,
-      buyTax: '0.00%',
-      sellTax: '0.00%',
-      isOpenSource: true,
-      trustScore: isSuspicious ? 12 : 98,
-    },
   });
 }
-

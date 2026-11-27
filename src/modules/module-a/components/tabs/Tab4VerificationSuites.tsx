@@ -1,183 +1,236 @@
-import React, { useState } from 'react';
-import { Btn } from '../Btn';
-import { HonestBadge } from '../HonestBadge';
-import { cyberCard, cyberTitle, cyberSelect } from '../cyberStyles';
+import React, { useState, useEffect, useCallback } from "react";
+import { Btn } from "../Btn";
+import { HonestBadge } from "../HonestBadge";
+import { cyberCard, cyberTitle } from "../cyberStyles";
+import type { DiagnosticsSummary } from "../TestingErrorTerminal";
 
 export interface Tab4Props {
   apiUrl: string;
 }
 
-interface SelfTestCheck {
-  name: string;
-  passed: boolean;
-  durationMs: number;
-}
-
-interface SelfTestResponse {
-  success: boolean;
-  passed: number;
-  totalDurationMs: number;
-  tests: SelfTestCheck[];
-}
-
-interface CoverageMetric {
-  pct: number;
-}
-
-interface CoverageResponse {
-  available: boolean;
-  metrics?: {
-    statements: CoverageMetric;
-    branches: CoverageMetric;
-    functions: CoverageMetric;
-    lines: CoverageMetric;
-  };
-}
-
-const ERROR_TYPES = ['validation', 'rate_limit', 'provider', 'circuit_open', 'not_found'] as const;
-type ErrorType = (typeof ERROR_TYPES)[number];
-
-const COMMANDS = [
-  { label: 'Run Full Test Suite', cmd: 'npm run test:coverage --prefix backend' },
-  { label: 'Check Type Safety', cmd: 'npm run typecheck --prefix backend' },
-  { label: 'Playwright Cross-Device Audits', cmd: 'npx playwright test' },
+const VERIFICATION_COMMANDS = [
+  { label: "Run Vitest Unit & Handler Suite", cmd: "npm test" },
+  { label: "Run Vitest with Coverage Report", cmd: "npx vitest run --coverage" },
+  { label: "Run Production Next.js Build & Type Check", cmd: "npm run build" },
+  { label: "Run ESLint Static Verification", cmd: "npm run lint" },
 ];
 
-/**
- * Tab 4 — Verification Suites (Institutional Terminal Design).
- *
- * @param props - Component properties
- * @returns React element
- */
 export function Tab4VerificationSuites({ apiUrl }: Tab4Props): React.JSX.Element {
-  const [selfTest, setSelfTest] = useState<SelfTestResponse | null>(null);
-  const [selfTestLoading, setSelfTestLoading] = useState(false);
-  const [coverage, setCoverage] = useState<CoverageResponse | null>(null);
-  const [coverageLoading, setCoverageLoading] = useState(false);
-  const [errorType, setErrorType] = useState<ErrorType>('validation');
-  const [errorResult, setErrorResult] = useState<unknown | null>(null);
+  const [diag, setDiag] = useState<DiagnosticsSummary | null>(null);
+  const [loading, setLoading] = useState<boolean>(false);
+  const [error, setError] = useState<string | null>(null);
+  const [copiedCmd, setCopiedCmd] = useState<string | null>(null);
 
-  const runSelfTest = async (): Promise<void> => {
-    setSelfTestLoading(true);
+  const runLiveHealthChecks = useCallback(async (): Promise<void> => {
+    setLoading(true);
+    setError(null);
     try {
-      const res = await fetch(`${apiUrl}/api/selftest`, { method: 'POST' });
-      setSelfTest((await res.json()) as SelfTestResponse);
-    } catch {
-      // Ignored
+      const res = await fetch(`${apiUrl}/api/diagnostics`, { cache: "no-store" });
+      if (!res.ok) {
+        const errJson = (await res.json().catch(() => null)) as { message?: string } | null;
+        throw new Error(errJson?.message ?? `Diagnostics HTTP ${res.status}`);
+      }
+      const data = (await res.json()) as DiagnosticsSummary;
+      setDiag(data);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Failed to run live health probes");
+    } finally {
+      setLoading(false);
     }
-    setSelfTestLoading(false);
-  };
+  }, [apiUrl]);
 
-  const loadCoverage = async (): Promise<void> => {
-    setCoverageLoading(true);
-    try {
-      const res = await fetch(`${apiUrl}/api/coverage`);
-      setCoverage((await res.json()) as CoverageResponse);
-    } catch { /* Ignored */ }
-    setCoverageLoading(false);
-  };
+  useEffect(() => {
+    void runLiveHealthChecks();
+  }, [runLiveHealthChecks]);
 
-  const runErrorCheck = async (): Promise<void> => {
+  const handleCopy = async (cmd: string): Promise<void> => {
     try {
-      const res = await fetch(`${apiUrl}/api/lab/error`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ type: errorType }),
-      });
-      setErrorResult(await res.json());
-    } catch { /* Ignored */ }
+      await navigator.clipboard.writeText(cmd);
+      setCopiedCmd(cmd);
+      setTimeout(() => setCopiedCmd(null), 2000);
+    } catch {
+      // Clipboard API unavailable in non-HTTPS contexts
+    }
   };
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: 20 }}>
+    <div style={{ display: "flex", flexDirection: "column", gap: 20 }}>
       <section style={cyberCard}>
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>
-          <div style={cyberTitle}>AUTOMATED RUNTIME SYSTEM SELF-TEST</div>
-          <HonestBadge type="INTERNAL" source="Backend Diagnostics" />
+        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 12, flexWrap: "wrap", gap: 8 }}>
+          <div style={cyberTitle}>LIVE SQLITE &amp; UPSTREAM HEALTH CHECKS</div>
+          <HonestBadge type="LIVE" source="/api/diagnostics" timestamp={diag?.timestamp} />
         </div>
-        <Btn onClick={runSelfTest} loading={selfTestLoading} label="Execute 8-Check Runtime Self-Test" />
-        {selfTest && (
-          <div style={{ marginTop: 12 }}>
-            <div style={{ fontSize: 13, fontWeight: 700, color: selfTest.success ? '#6b9e75' : '#8aa2b2', marginBottom: 8 }}>
-              ✓ All {selfTest.passed} / {selfTest.tests.length} checks passed in {selfTest.totalDurationMs}ms
-            </div>
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(260px, 1fr))', gap: 6 }}>
-              {selfTest.tests.map((t) => (
-                <div key={t.name} style={checkItem}>
-                  <span style={{ color: t.passed ? '#6b9e75' : '#8aa2b2', fontWeight: 800 }}>✓</span>
-                  <span style={{ color: '#101912', fontSize: 12 }}>{t.name}</span>
-                  <span style={{ color: '#8aa2b2', fontSize: 11, marginLeft: 'auto' }}>{t.durationMs}ms</span>
-                </div>
-              ))}
-            </div>
+
+        <div style={{ display: "flex", gap: 10, alignItems: "center", marginBottom: 14, flexWrap: "wrap" }}>
+          <Btn onClick={runLiveHealthChecks} loading={loading} label="Run Live Health Probes" />
+          {diag?.healthSummary && (
+            <span style={{ fontSize: 12, fontWeight: 700, color: "#101912" }}>
+              Score: {diag.healthSummary.scorePercent}% ({diag.healthSummary.passedChecks}/
+              {diag.healthSummary.totalChecks} checks passing)
+            </span>
+          )}
+        </div>
+
+        {error && (
+          <div role="alert" style={{ padding: "10px 12px", borderRadius: 8, background: "#fee2e2", border: "1px solid #ef4444", color: "#991b1b", fontSize: 13, marginBottom: 12, display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+            <span>{error}</span>
+            <Btn onClick={runLiveHealthChecks} label="Retry" variant="secondary" />
           </div>
         )}
-      </section>
 
-      <section style={cyberCard}>
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>
-          <div style={cyberTitle}>JEST 85% CODE COVERAGE COMPLIANCE</div>
-          <HonestBadge type="INTERNAL" source="coverage-summary.json snapshot" />
-        </div>
-        <Btn onClick={loadCoverage} loading={coverageLoading} label="Load Live Coverage Summary" variant="secondary" />
-        {coverage?.available && coverage.metrics && (
-          <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap', marginTop: 12 }}>
-            {(['statements', 'branches', 'functions', 'lines'] as const).map((m) => (
-              <div key={m} style={statBox}>
-                <span style={{ fontSize: 11, color: '#8aa2b2', textTransform: 'uppercase' }}>{m}</span>
-                <span style={{ fontSize: 18, fontWeight: 800, color: '#6b9e75' }}>{coverage.metrics?.[m].pct}%</span>
-                <span style={{ fontSize: 10, color: '#8aa2b2' }}>Target: 85%</span>
+        {diag && (
+          <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
+            <div style={checkItem}>
+              <span style={{ color: diag.sqlite?.ok ? "#6b9e75" : "#b91c1c", fontWeight: 800 }}>
+                {diag.sqlite?.ok ? "✓" : "✕"}
+              </span>
+              <span style={{ color: "#101912", fontSize: 12, fontWeight: 700 }}>
+                SQLite Database (node:sqlite)
+              </span>
+              <span style={{ color: "#8aa2b2", fontSize: 11 }}>
+                {diag.sqlite?.path ?? "./data/chainscope.db"}
+              </span>
+              <span style={{ color: "#101912", fontSize: 11, marginLeft: "auto", fontFamily: "monospace" }}>
+                {diag.sqlite?.ok ? `ONLINE (${diag.sqlite.latencyMs}ms)` : diag.sqlite?.error ?? "OFFLINE"}
+              </span>
+            </div>
+
+            {diag.providers && (
+              <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(260px, 1fr))", gap: 8 }}>
+                {Object.entries(diag.providers).map(([key, p]) => {
+                  const isOnline = p.status === "online";
+                  return (
+                    <div key={key} style={checkItem}>
+                      <span
+                        style={{
+                          color: !p.configured
+                            ? "#8aa2b2"
+                            : isOnline
+                            ? "#6b9e75"
+                            : "#b91c1c",
+                          fontWeight: 800,
+                        }}
+                      >
+                        {!p.configured ? "•" : isOnline ? "✓" : "✕"}
+                      </span>
+                      <span style={{ color: "#101912", fontSize: 12, fontWeight: 600 }}>
+                        {p.name}
+                      </span>
+                      <span style={{ color: "#8aa2b2", fontSize: 11, marginLeft: "auto", fontFamily: "monospace" }}>
+                        {!p.configured
+                          ? "not configured"
+                          : p.latencyMs !== null
+                          ? `${p.status} (${p.latencyMs}ms)`
+                          : p.status}
+                      </span>
+                    </div>
+                  );
+                })}
               </div>
-            ))}
+            )}
+
+            {diag.cache && (
+              <div style={{ display: "flex", gap: 12, flexWrap: "wrap" }}>
+                <div style={statBox}>
+                  <span style={{ fontSize: 11, color: "#8aa2b2" }}>Total API Metrics</span>
+                  <span style={{ fontSize: 16, fontWeight: 800, color: "#101912" }}>
+                    {diag.cache.totalRequests ?? 0}
+                  </span>
+                </div>
+                <div style={statBox}>
+                  <span style={{ fontSize: 11, color: "#8aa2b2" }}>Observed Cache Hit Rate</span>
+                  <span style={{ fontSize: 16, fontWeight: 800, color: "#6b9e75" }}>
+                    {diag.cache.hitRate ?? "0.0%"}
+                  </span>
+                </div>
+                <div style={statBox}>
+                  <span style={{ fontSize: 11, color: "#8aa2b2" }}>Avg Recorded Latency</span>
+                  <span style={{ fontSize: 16, fontWeight: 800, color: "#101912" }}>
+                    {diag.cache.avgLatencyMs ?? 0}ms
+                  </span>
+                </div>
+                <div style={statBox}>
+                  <span style={{ fontSize: 11, color: "#8aa2b2" }}>Quarantined Payloads</span>
+                  <span style={{ fontSize: 16, fontWeight: 800, color: "#101912" }}>
+                    {diag.quarantine?.quarantinedCount ?? 0}
+                  </span>
+                </div>
+              </div>
+            )}
           </div>
         )}
       </section>
 
       <section style={cyberCard}>
-        <div style={cyberTitle}>TERMINAL VERIFICATION COMMANDS</div>
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-          {COMMANDS.map((c) => (
+        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 12, flexWrap: "wrap", gap: 8 }}>
+          <div style={cyberTitle}>AUTOMATED VITEST VERIFICATION COMMANDS</div>
+          <HonestBadge type="INTERNAL" source="Vitest CLI Runner" />
+        </div>
+        <p style={{ margin: "0 0 12px", fontSize: 12, color: "#8aa2b2", lineHeight: 1.5 }}>
+          Unit and route-handler tests run locally via <strong>Vitest</strong> against{" "}
+          <code>src/lib/db.ts</code>, <code>src/lib/resilience.ts</code>,{" "}
+          <code>/api/sanitize</code>, and <code>/api/diagnostics</code>. Run these commands in your terminal for real test and build results:
+        </p>
+        <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
+          {VERIFICATION_COMMANDS.map((c) => (
             <div key={c.cmd} style={cmdRow}>
               <div>
-                <div style={{ color: '#8aa2b2', fontSize: 11 }}>{c.label}</div>
-                <code style={{ color: '#6b9e75', fontSize: 12 }}>{c.cmd}</code>
+                <div style={{ color: "#8aa2b2", fontSize: 11 }}>{c.label}</div>
+                <code style={{ color: "#6b9e75", fontSize: 12, fontWeight: 700 }}>{c.cmd}</code>
               </div>
               <button
                 type="button"
                 onClick={(): void => {
-                  void navigator.clipboard.writeText(c.cmd);
+                  void handleCopy(c.cmd);
                 }}
                 style={copyBtn}
               >
-                Copy
+                {copiedCmd === c.cmd ? "Copied" : "Copy"}
               </button>
             </div>
           ))}
         </div>
       </section>
-
-      <section style={cyberCard}>
-        <div style={cyberTitle}>CUSTOM ERROR CONTRACT AUDIT</div>
-        <div style={{ display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap' }}>
-          <select value={errorType} onChange={(e): void => setErrorType(e.target.value as ErrorType)} style={cyberSelect}>
-            {ERROR_TYPES.map((t) => (
-              <option key={t} value={t} style={{ background: '#ffffff', color: '#101912' }}>
-                {t}
-              </option>
-            ))}
-          </select>
-          <Btn onClick={runErrorCheck} label="Trigger Contract Error" variant="secondary" />
-        </div>
-        {errorResult !== null && (
-          <pre style={preStyle}>{JSON.stringify(errorResult, null, 2)}</pre>
-        )}
-      </section>
     </div>
   );
 }
 
-const checkItem: React.CSSProperties = { background: '#f6f9f6', border: '1px solid #b2c8cd', borderRadius: 6, padding: '6px 10px', display: 'flex', alignItems: 'center', gap: 8 };
-const statBox: React.CSSProperties = { background: '#f6f9f6', border: '1px solid #b2c8cd', borderRadius: 8, padding: '8px 14px', display: 'flex', flexDirection: 'column' };
-const cmdRow: React.CSSProperties = { background: '#f6f9f6', border: '1px solid #b2c8cd', borderRadius: 6, padding: '6px 12px', display: 'flex', justifyContent: 'space-between', alignItems: 'center' };
-const copyBtn: React.CSSProperties = { background: '#ffffff', border: '1px solid #b2c8cd', color: '#101912', borderRadius: 4, padding: '3px 8px', fontSize: 11, cursor: 'pointer' };
-const preStyle: React.CSSProperties = { marginTop: 10, background: '#f6f9f6', border: '1px solid #b2c8cd', borderRadius: 8, padding: 10, fontSize: 11, color: '#101912', overflowX: 'auto' };
+const checkItem: React.CSSProperties = {
+  background: "#f6f9f6",
+  border: "1px solid #b2c8cd",
+  borderRadius: 6,
+  padding: "8px 12px",
+  display: "flex",
+  alignItems: "center",
+  gap: 8,
+};
+
+const statBox: React.CSSProperties = {
+  background: "#f6f9f6",
+  border: "1px solid #b2c8cd",
+  borderRadius: 8,
+  padding: "8px 14px",
+  display: "flex",
+  flexDirection: "column",
+};
+
+const cmdRow: React.CSSProperties = {
+  background: "#f6f9f6",
+  border: "1px solid #b2c8cd",
+  borderRadius: 6,
+  padding: "8px 12px",
+  display: "flex",
+  justifyContent: "space-between",
+  alignItems: "center",
+};
+
+const copyBtn: React.CSSProperties = {
+  background: "#ffffff",
+  border: "1px solid #b2c8cd",
+  color: "#101912",
+  borderRadius: 4,
+  padding: "4px 10px",
+  fontSize: 11,
+  fontWeight: 600,
+  cursor: "pointer",
+};

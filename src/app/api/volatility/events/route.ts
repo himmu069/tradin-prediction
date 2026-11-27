@@ -1,28 +1,34 @@
-import { NextResponse } from 'next/server';
-
-interface VolatilityEvent {
-  type: string;
-  token: string;
-  timestamp: string;
-}
-
-let VOLATILITY_EVENTS: VolatilityEvent[] = [
-  { type: 'PRICE_SPIKE_DETECTED', token: 'SOL-USDC', timestamp: '2026-11-10T19:42:10Z' },
-  { type: 'LIQUIDITY_DRAIN_ALERT', token: 'RAY-SOL', timestamp: '2026-11-10T19:30:15Z' },
-  { type: 'ORACLE_DIVERGENCE_WARNED', token: 'JUP-USDC', timestamp: '2026-11-10T18:55:02Z' },
-];
+import { NextResponse } from "next/server";
+import { getRecentApiMetrics, getQuarantineLogs } from "@/lib/db";
 
 export async function GET(): Promise<NextResponse> {
-  return NextResponse.json({
-    events: VOLATILITY_EVENTS,
-  });
-}
+  try {
+    const metrics = getRecentApiMetrics(100).filter((m) => m.status_code >= 400);
+    const quarantine = getQuarantineLogs(25);
 
-export async function DELETE(): Promise<NextResponse> {
-  VOLATILITY_EVENTS = [];
-  return NextResponse.json({
-    success: true,
-    message: 'Volatility incident audit log purged.',
-  });
-}
+    const events = [
+      ...metrics.map((m) => ({
+        type: `HTTP_${m.status_code}`,
+        token: m.provider.toUpperCase(),
+        timestamp: m.created_at,
+      })),
+      ...quarantine.map((q) => ({
+        type: "PAYLOAD_QUARANTINED",
+        token: q.reason.slice(0, 64),
+        timestamp: q.created_at,
+      })),
+    ].sort(
+      (a, b) => new Date(b.timestamp).getTime() - new Date(a.timestamp).getTime()
+    );
 
+    return NextResponse.json({ events });
+  } catch (err) {
+    return NextResponse.json(
+      {
+        error: "DATABASE_ERROR",
+        message: err instanceof Error ? err.message : "Failed to query volatility events",
+      },
+      { status: 500 }
+    );
+  }
+}

@@ -1,6 +1,7 @@
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
+  serverExternalPackages: ["node:sqlite"],
   turbopack: {
     rules: {
       "*.css": {
@@ -12,4 +13,3 @@ const nextConfig: NextConfig = {
 };
 
 export default nextConfig;
-

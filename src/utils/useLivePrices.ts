@@ -20,40 +20,16 @@ export interface LiveMarketPrices {
 export type WebSocketStatus = "connected" | "connecting" | "fallback" | "disconnected";
 
 const INITIAL_PRICES: LiveMarketPrices = {
-  BTC: {
-    price: 73474.0,
-    open24h: 74657.86,
-    change24h: -1.59,
-    tickDirection: null,
-    lastUpdated: Date.now(),
-  },
-  ETH: {
-    price: 2042.84,
-    open24h: 2125.95,
-    change24h: -3.91,
-    tickDirection: null,
-    lastUpdated: Date.now(),
-  },
-  SOL: {
-    price: 83.03,
-    open24h: 86.59,
-    change24h: -4.11,
-    tickDirection: null,
-    lastUpdated: Date.now(),
-  },
-  USDT: {
-    price: 1.0001,
-    open24h: 1.0,
-    change24h: 0.01,
-    tickDirection: null,
-    lastUpdated: Date.now(),
-  },
+  BTC: { price: 0, open24h: 0, change24h: 0, tickDirection: null, lastUpdated: 0 },
+  ETH: { price: 0, open24h: 0, change24h: 0, tickDirection: null, lastUpdated: 0 },
+  SOL: { price: 0, open24h: 0, change24h: 0, tickDirection: null, lastUpdated: 0 },
+  USDT: { price: 0, open24h: 0, change24h: 0, tickDirection: null, lastUpdated: 0 },
 };
 
 const WS_URL =
-  "wss://stream.binance.com:9443/stream?streams=btcusdt@miniTicker/ethusdt@miniTicker/solusdt@miniTicker";
+  "wss://stream.binance.com:9443/stream?streams=btcusdt@miniTicker/ethusdt@miniTicker/solusdt@miniTicker/usdcusdt@miniTicker";
 const REST_URL =
-  "https://api.binance.com/api/v3/ticker/24hr?symbols=%5B%22BTCUSDT%22,%22ETHUSDT%22,%22SOLUSDT%22%5D";
+  "https://api.binance.com/api/v3/ticker/24hr?symbols=%5B%22BTCUSDT%22,%22ETHUSDT%22,%22SOLUSDT%22,%22USDCUSDT%22%5D";
 
 export function useLivePrices() {
   const [prices, setPrices] = useState<LiveMarketPrices>(INITIAL_PRICES);
@@ -66,8 +42,8 @@ export function useLivePrices() {
   const reconnectAttemptRef = useRef<number>(0);
   const isMountedRef = useRef<boolean>(true);
 
-  // Helper to trigger temporary flash/pulse animation on a symbol
   const triggerPulse = useCallback((symbol: keyof LiveMarketPrices, direction: "up" | "down") => {
+    void direction;
     if (pulseTimersRef.current[symbol]) {
       clearTimeout(pulseTimersRef.current[symbol]);
     }
@@ -84,7 +60,6 @@ export function useLivePrices() {
     }, 850);
   }, []);
 
-  // Update a single asset price safely
   const updatePrice = useCallback(
     (key: keyof LiveMarketPrices, newPrice: number, openPrice?: number) => {
       setPrices((prev) => {
@@ -92,10 +67,10 @@ export function useLivePrices() {
         const oldPrice = current.price;
 
         let tickDirection: "up" | "down" | null = null;
-        if (newPrice > oldPrice) {
+        if (oldPrice > 0 && newPrice > oldPrice) {
           tickDirection = "up";
           triggerPulse(key, "up");
-        } else if (newPrice < oldPrice) {
+        } else if (oldPrice > 0 && newPrice < oldPrice) {
           tickDirection = "down";
           triggerPulse(key, "down");
         }
@@ -119,11 +94,13 @@ export function useLivePrices() {
     [triggerPulse]
   );
 
-  // REST fallback fetch
   const fetchRestPrices = useCallback(async () => {
     try {
       const res = await fetch(REST_URL, { cache: "no-store" });
-      if (!res.ok) return;
+      if (!res.ok) {
+        if (isMountedRef.current) setWsStatus("disconnected");
+        return;
+      }
       const data = await res.json();
       if (!Array.isArray(data)) return;
 
@@ -138,18 +115,17 @@ export function useLivePrices() {
           updatePrice("ETH", lastPrice, openPrice);
         } else if (item.symbol === "SOLUSDT") {
           updatePrice("SOL", lastPrice, openPrice);
+        } else if (item.symbol === "USDCUSDT") {
+          updatePrice("USDT", lastPrice, openPrice);
         }
       }
-
-      // Keep USDT gently anchored around 1.0001
-      const microDrift = 1.0 + (Math.sin(Date.now() / 15000) * 0.0002);
-      updatePrice("USDT", Number(microDrift.toFixed(4)), 1.0);
     } catch {
-      // ignore network errors in fallback polling
+      if (isMountedRef.current) {
+        setWsStatus((prev) => (prev === "connected" ? prev : "disconnected"));
+      }
     }
   }, [updatePrice]);
 
-  // Connect WebSocket with auto-reconnect
   const connectWebSocket = useCallback(() => {
     if (!isMountedRef.current) return;
 
@@ -166,7 +142,6 @@ export function useLivePrices() {
         if (!isMountedRef.current) return;
         setWsStatus("connected");
         reconnectAttemptRef.current = 0;
-        // Clear fallback polling interval if active
         if (pollTimerRef.current) {
           clearInterval(pollTimerRef.current);
           pollTimerRef.current = null;
@@ -191,9 +166,11 @@ export function useLivePrices() {
             updatePrice("ETH", closePrice, openPrice);
           } else if (symbol === "SOLUSDT") {
             updatePrice("SOL", closePrice, openPrice);
+          } else if (symbol === "USDCUSDT") {
+            updatePrice("USDT", closePrice, openPrice);
           }
         } catch {
-          // ignore corrupted frame
+          // ignore malformed ws frame
         }
       };
 
@@ -206,13 +183,13 @@ export function useLivePrices() {
         if (!isMountedRef.current) return;
         setWsStatus("fallback");
 
-        // Start REST polling fallback immediately if not already active
         if (!pollTimerRef.current) {
-          fetchRestPrices();
-          pollTimerRef.current = setInterval(fetchRestPrices, 10000);
+          void fetchRestPrices();
+          pollTimerRef.current = setInterval(() => {
+            void fetchRestPrices();
+          }, 10000);
         }
 
-        // Schedule reconnection with exponential backoff (2s, 4s, 8s, up to 30s)
         const delay = Math.min(1000 * Math.pow(2, reconnectAttemptRef.current), 30000);
         reconnectAttemptRef.current += 1;
 
@@ -226,23 +203,19 @@ export function useLivePrices() {
     } catch {
       setWsStatus("fallback");
       if (!pollTimerRef.current) {
-        fetchRestPrices();
-        pollTimerRef.current = setInterval(fetchRestPrices, 10000);
+        void fetchRestPrices();
+        pollTimerRef.current = setInterval(() => {
+          void fetchRestPrices();
+        }, 10000);
       }
     }
   }, [updatePrice, fetchRestPrices]);
 
-  // Main lifecycle
   useEffect(() => {
     isMountedRef.current = true;
-
-    // 1. Immediate REST seed on mount so prices show real values in <100ms
-    fetchRestPrices();
-
-    // 2. Open live WebSocket stream
+    void fetchRestPrices();
     connectWebSocket();
 
-    // Cleanup on unmount
     return () => {
       isMountedRef.current = false;
 
@@ -277,18 +250,8 @@ export function useLivePrices() {
   };
 }
 
-// Currency formatters
 export function formatTickerPrice(symbol: string, price: number): string {
   if (isNaN(price) || price === 0) return "$0.00";
-  if (symbol === "BTC") {
-    return "$" + price.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-  }
-  if (symbol === "ETH" || symbol === "WETH") {
-    return "$" + price.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-  }
-  if (symbol === "SOL") {
-    return "$" + price.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-  }
   if (symbol === "USDT") {
     return "$" + price.toFixed(4);
   }
@@ -307,4 +270,3 @@ export function formatTickerChange(change: number): {
     isPositive,
   };
 }
-
