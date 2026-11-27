@@ -66,11 +66,11 @@ export function DegradedEventsFeed({ apiUrl }: DegradedEventsFeedProps): React.J
       </div>
       <div style={{ maxHeight: 120, overflowY: 'auto' }}>
         {events.length === 0 ? (
-          <div style={{ color: '#64748b', fontSize: 12 }}>No degraded mode incidents recorded.</div>
+          <div style={{ color: '#8aa2b2', fontSize: 12 }}>No degraded mode incidents recorded.</div>
         ) : (
           events.map((ev, i) => (
             <div key={i} style={eventRow}>
-              <span style={{ color: '#f59e0b', fontWeight: 700 }}>[{ev.type}]</span> {ev.token} ·{' '}
+              <span style={{ color: '#8aa2b2', fontWeight: 700 }}>[{ev.type}]</span> {ev.token} ·{' '}
               {ev.timestamp}
             </div>
           ))

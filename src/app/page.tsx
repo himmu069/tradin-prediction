@@ -6,25 +6,37 @@ import { WalletProfiler } from "@/modules/module-b";
 import { WalletWatchDashboard } from "@/modules/module-c";
 import { TestingErrorTerminal } from "@/modules/module-a";
 import { useChainScope } from "@/utils/store";
+import { TransitionPanel } from "@/components/motion-primitives/transition-panel";
+
+const MODULE_ORDER = ["whale-radar", "profiler", "testing-lab", "screener"] as const;
 
 function UnifiedDashboardContent() {
   const { activeModule, activeChain, setActiveChain } = useChainScope();
+  const activeIndex = Math.max(0, MODULE_ORDER.indexOf(activeModule as (typeof MODULE_ORDER)[number]));
 
   return (
     <Layout currentModule={activeModule === "profiler" ? activeChain : activeModule === "testing-lab" ? "testing-lab" : "walletwatch"}>
-      {activeModule === "whale-radar" && <WalletWatchDashboard hideSidebar />}
-      {activeModule === "profiler" && (
+      <TransitionPanel
+        activeIndex={activeIndex}
+        transition={{ duration: 0.18, ease: "easeInOut" }}
+        variants={{
+          enter: { opacity: 0, y: 4 },
+          center: { opacity: 1, y: 0 },
+          exit: { opacity: 0, y: -4 },
+        }}
+      >
+        <WalletWatchDashboard hideSidebar />
         <WalletProfiler chain={activeChain} onChainChange={setActiveChain} hideSidebar />
-      )}
-      {activeModule === "testing-lab" && <TestingErrorTerminal hideHeader />}
-      {activeModule === "screener" && <WalletWatchDashboard hideSidebar />}
+        <TestingErrorTerminal hideHeader />
+        <WalletWatchDashboard hideSidebar />
+      </TransitionPanel>
     </Layout>
   );
 }
 
 export default function RootPage() {
   return (
-    <Suspense fallback={<div className="min-h-screen bg-[#080D1A] flex items-center justify-center font-mono text-purple-400">Loading ChainScope OS...</div>}>
+    <Suspense fallback={<div className="min-h-screen bg-[#f6f9f6] flex items-center justify-center font-mono text-[#6b9e75]">Loading ChainScope OS...</div>}>
       <UnifiedDashboardContent />
     </Suspense>
   );

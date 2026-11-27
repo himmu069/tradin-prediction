@@ -25,14 +25,14 @@ const INITIAL_TICKERS: TickerItem[] = [
 ];
 
 const dotColor = (status: TickerStatus): string => {
-  if (status === 'live') return '#10b981';
-  if (status === 'stale' || status === 'deviation') return '#f59e0b';
-  return '#475569';
+  if (status === 'live') return '#6b9e75';
+  if (status === 'stale' || status === 'deviation') return '#8aa2b2';
+  return '#b2c8cd';
 };
 
 const dotStyle = (status: TickerStatus): React.CSSProperties => {
   const color = dotColor(status);
-  return { width: 6, height: 6, borderRadius: '50%', flexShrink: 0, background: color, boxShadow: status !== 'offline' ? `0 0 6px ${color}` : 'none' };
+  return { width: 6, height: 6, borderRadius: '50%', flexShrink: 0, background: color };
 };
 
 const formatPrice = (val: number): string =>
@@ -47,19 +47,35 @@ const formatTime = (ts?: string): string => {
 };
 
 const CONTAINER_STYLE: React.CSSProperties = {
-  background: '#090514', borderBottom: '1px solid #1f1438', padding: '6px 20px',
-  display: 'flex', alignItems: 'center', gap: 16, fontSize: 12, fontFamily: 'monospace',
-  overflowX: 'auto', whiteSpace: 'nowrap',
+  background: '#ffffff',
+  borderBottom: '1px solid #b2c8cd',
+  padding: '6px 20px',
+  display: 'flex',
+  alignItems: 'center',
+  gap: 16,
+  fontSize: 12,
+  fontFamily: 'monospace',
+  overflowX: 'auto',
+  whiteSpace: 'nowrap',
 };
 
 const BADGE_STYLE: React.CSSProperties = {
-  background: 'rgba(139, 92, 246, 0.15)', color: '#c084fc', border: '1px solid rgba(139, 92, 246, 0.4)',
-  borderRadius: 999, padding: '2px 10px', fontWeight: 700, fontSize: 11, letterSpacing: '0.05em',
-  display: 'inline-flex', alignItems: 'center', gap: 6, flexShrink: 0,
+  background: 'rgba(107, 158, 117, 0.15)',
+  color: '#6b9e75',
+  border: '1px solid #6b9e75',
+  borderRadius: 999,
+  padding: '2px 10px',
+  fontWeight: 700,
+  fontSize: 11,
+  letterSpacing: '0.05em',
+  display: 'inline-flex',
+  alignItems: 'center',
+  gap: 6,
+  flexShrink: 0,
 };
 
 /**
- * Top Cyber-Violet Live Market Ticker bar.
+ * Top Institutional Live Market Ticker bar.
  * Fetches BTC, ETH, SOL, BNB and Gas from real providers every 15s.
  */
 export function CyberMarketTicker({ apiUrl }: MarketTickerProps): React.JSX.Element {
@@ -141,7 +157,7 @@ export function CyberMarketTicker({ apiUrl }: MarketTickerProps): React.JSX.Elem
   return (
     <div role="region" aria-label="Live Market Ticker" style={CONTAINER_STYLE}>
       <span style={BADGE_STYLE}>
-        <span style={{ width: 6, height: 6, borderRadius: '50%', background: '#a855f7', boxShadow: '0 0 8px #a855f7' }} />
+        <span style={{ width: 6, height: 6, borderRadius: '50%', background: '#6b9e75' }} />
         LIVE MARKET
       </span>
 
@@ -154,13 +170,13 @@ export function CyberMarketTicker({ apiUrl }: MarketTickerProps): React.JSX.Elem
             aria-label={`${t.symbol} ${t.price} from ${t.source}`}
           >
             <span style={dotStyle(t.status)} title={`${t.status.toUpperCase()} (${t.source})`} />
-            <span style={{ color: '#94a3b8', fontWeight: 600 }}>{t.symbol}</span>
-            <span style={{ color: t.status !== 'offline' ? '#ffffff' : '#64748b', fontWeight: 700 }}>
+            <span style={{ color: '#8aa2b2', fontWeight: 600 }}>{t.symbol}</span>
+            <span style={{ color: t.status !== 'offline' ? '#101912' : '#b2c8cd', fontWeight: 700 }}>
               {t.price}
             </span>
             <span
               style={{
-                color: t.status === 'live' ? '#10b981' : t.status === 'offline' ? '#475569' : '#f59e0b',
+                color: t.status === 'live' ? '#6b9e75' : t.status === 'offline' ? '#b2c8cd' : '#8aa2b2',
                 fontSize: 11,
                 fontWeight: 600,
               }}
@@ -168,7 +184,7 @@ export function CyberMarketTicker({ apiUrl }: MarketTickerProps): React.JSX.Elem
               {t.change}
             </span>
             {t.lastUpdated && (
-              <span style={{ color: '#64748b', fontSize: 10 }}>({t.lastUpdated})</span>
+              <span style={{ color: '#8aa2b2', fontSize: 10 }}>({t.lastUpdated})</span>
             )}
           </span>
         ))}

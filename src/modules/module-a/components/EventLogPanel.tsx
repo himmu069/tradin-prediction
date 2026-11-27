@@ -22,9 +22,9 @@ function relativeTime(iso: string): string {
 }
 
 const LEVEL_COLORS: Record<string, string> = {
-  info: '#3b82f6',
-  warn: '#f59e0b',
-  error: '#ef4444',
+  info: '#8aa2b2',
+  warn: '#8aa2b2',
+  error: '#8aa2b2',
 };
 
 /**
@@ -60,8 +60,9 @@ export function EventLogPanel({ apiUrl }: EventLogPanelProps): React.JSX.Element
     <aside
       aria-label="Live Event Log"
       style={{
-        background: '#0f172a',
-        color: '#e2e8f0',
+        background: '#ffffff',
+        border: '1px solid #b2c8cd',
+        color: '#101912',
         borderRadius: 8,
         padding: 12,
         minWidth: 260,
@@ -71,15 +72,16 @@ export function EventLogPanel({ apiUrl }: EventLogPanelProps): React.JSX.Element
         flexDirection: 'column',
         maxHeight: '80vh',
         overflow: 'hidden',
+        boxShadow: '0 1px 3px rgba(16, 25, 18, 0.05)',
       }}
     >
       <h2
-        style={{ fontSize: 13, fontWeight: 700, margin: '0 0 8px 0', color: '#94a3b8', letterSpacing: 1 }}
+        style={{ fontSize: 13, fontWeight: 700, margin: '0 0 8px 0', color: '#101912', letterSpacing: 1 }}
       >
         LIVE EVENT LOG
       </h2>
       {error && (
-        <p style={{ color: '#fca5a5', fontSize: 11, margin: '0 0 6px' }}>⚠ {error}</p>
+        <p style={{ color: '#8aa2b2', fontSize: 11, margin: '0 0 6px' }}>⚠ {error}</p>
       )}
       <ul
         ref={listRef}
@@ -88,25 +90,28 @@ export function EventLogPanel({ apiUrl }: EventLogPanelProps): React.JSX.Element
         style={{ listStyle: 'none', margin: 0, padding: 0, overflowY: 'auto', flex: 1 }}
       >
         {events.length === 0 && (
-          <li style={{ fontSize: 11, color: '#475569' }}>No events yet…</li>
+          <li style={{ fontSize: 11, color: '#8aa2b2' }}>No events yet…</li>
         )}
         {events.map((e) => (
           <li
             key={e.id}
             style={{
-              borderLeft: `3px solid ${LEVEL_COLORS[e.level ?? 'info'] ?? '#3b82f6'}`,
+              borderLeft: `3px solid ${e.level === 'error' ? '#8aa2b2' : '#6b9e75'}`,
               padding: '4px 6px',
               marginBottom: 4,
               fontSize: 11,
               lineHeight: 1.4,
+              background: '#f6f9f6',
+              borderRadius: '0 4px 4px 0',
             }}
           >
-            <span style={{ color: '#64748b', fontSize: 10 }}>{relativeTime(e.timestamp)}</span>
+            <span style={{ color: '#8aa2b2', fontSize: 10 }}>{relativeTime(e.timestamp)}</span>
             {' '}
             <span
               style={{
-                background: LEVEL_COLORS[e.level ?? 'info'] ?? '#3b82f6',
-                color: '#fff',
+                background: 'rgba(107, 158, 117, 0.15)',
+                color: '#6b9e75',
+                border: '1px solid #6b9e75',
                 borderRadius: 2,
                 padding: '0 4px',
                 fontSize: 9,
@@ -116,7 +121,7 @@ export function EventLogPanel({ apiUrl }: EventLogPanelProps): React.JSX.Element
               {e.type}
             </span>
             {' '}
-            <span style={{ color: '#cbd5e1' }}>{e.message}</span>
+            <span style={{ color: '#101912' }}>{e.message}</span>
           </li>
         ))}
       </ul>

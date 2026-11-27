@@ -107,19 +107,19 @@ export const TradingPanel: React.FC<TradingPanelProps> = ({
   };
 
   return (
-    <main role="main" style={{ maxWidth: '100%', margin: '0 auto', padding: '16px', boxSizing: 'border-box', overflowX: 'hidden', fontFamily: 'system-ui, -apple-system, sans-serif', color: '#111827', backgroundColor: '#ffffff' }}>
+    <main role="main" style={{ maxWidth: '100%', margin: '0 auto', padding: '16px', boxSizing: 'border-box', overflowX: 'hidden', fontFamily: 'inherit', color: '#101912', backgroundColor: '#ffffff', borderRadius: 8, border: '1px solid #b2c8cd' }}>
       <header>
-        <h1 style={{ fontSize: '24px', fontWeight: 700, margin: '0 0 16px 0' }}>Paper Trading Panel (Preview)</h1>
-        <div data-testid="wallet-balance" style={{ padding: '12px', backgroundColor: '#f3f4f6', borderRadius: '8px', marginBottom: '16px' }}>
-          <span style={{ fontSize: '14px', color: '#4b5563' }}>Available Paper Balance:</span>
-          <strong style={{ display: 'block', fontSize: '20px' }}>${initialBalance.toLocaleString()} USD</strong>
+        <h1 style={{ fontSize: '24px', fontWeight: 700, margin: '0 0 16px 0', color: '#101912' }}>Paper Trading Panel (Preview)</h1>
+        <div data-testid="wallet-balance" style={{ padding: '12px', backgroundColor: '#f6f9f6', border: '1px solid #b2c8cd', borderRadius: '8px', marginBottom: '16px' }}>
+          <span style={{ fontSize: '14px', color: '#8aa2b2' }}>Available Paper Balance:</span>
+          <strong style={{ display: 'block', fontSize: '20px', color: '#101912' }}>${initialBalance.toLocaleString()} USD</strong>
         </div>
       </header>
 
       <form onSubmit={handleSubmit} aria-label="Paper Order Form" style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
         <div>
-          <label htmlFor="token-select" style={{ display: 'block', marginBottom: '6px', fontWeight: 600 }}>Select Asset</label>
-          <select id="token-select" value={token} onChange={(e) => setToken(e.target.value)} style={{ width: '100%', minHeight: '44px', padding: '8px 12px', borderRadius: '6px', border: '1px solid #d1d5db', fontSize: '16px' }}>
+          <label htmlFor="token-select" style={{ display: 'block', marginBottom: '6px', fontWeight: 600, color: '#101912' }}>Select Asset</label>
+          <select id="token-select" value={token} onChange={(e) => setToken(e.target.value)} style={{ width: '100%', minHeight: '44px', padding: '8px 12px', borderRadius: '6px', border: '1px solid #b2c8cd', backgroundColor: '#f6f9f6', color: '#101912', fontSize: '16px' }}>
             <option value="WETH">WETH (Wrapped Ether)</option>
             <option value="USDC">USDC (USD Coin)</option>
             <option value="SOL">SOL (Solana)</option>
@@ -129,28 +129,28 @@ export const TradingPanel: React.FC<TradingPanelProps> = ({
         </div>
 
         <fieldset style={{ border: 'none', padding: 0, margin: 0 }}>
-          <legend style={{ fontWeight: 600, marginBottom: '6px' }}>Trade Direction</legend>
+          <legend style={{ fontWeight: 600, marginBottom: '6px', color: '#101912' }}>Trade Direction</legend>
           <div style={{ display: 'flex', gap: '8px' }}>
-            <button type="button" onClick={() => setSide('BUY')} aria-pressed={side === 'BUY'} style={{ flex: 1, minHeight: '44px', minWidth: '44px', padding: '10px', borderRadius: '6px', border: 'none', cursor: 'pointer', backgroundColor: side === 'BUY' ? '#15803d' : '#e5e7eb', color: side === 'BUY' ? '#ffffff' : '#374151', fontWeight: 600 }}>
+            <button type="button" onClick={() => setSide('BUY')} aria-pressed={side === 'BUY'} style={{ flex: 1, minHeight: '44px', minWidth: '44px', padding: '10px', borderRadius: '6px', border: 'none', cursor: 'pointer', backgroundColor: side === 'BUY' ? '#6b9e75' : '#f6f9f6', color: side === 'BUY' ? '#ffffff' : '#101912', fontWeight: 600 }}>
               Buy {token}
             </button>
-            <button type="button" onClick={() => setSide('SELL')} aria-pressed={side === 'SELL'} style={{ flex: 1, minHeight: '44px', minWidth: '44px', padding: '10px', borderRadius: '6px', border: 'none', cursor: 'pointer', backgroundColor: side === 'SELL' ? '#dc2626' : '#e5e7eb', color: side === 'SELL' ? '#ffffff' : '#374151', fontWeight: 600 }}>
+            <button type="button" onClick={() => setSide('SELL')} aria-pressed={side === 'SELL'} style={{ flex: 1, minHeight: '44px', minWidth: '44px', padding: '10px', borderRadius: '6px', border: 'none', cursor: 'pointer', backgroundColor: side === 'SELL' ? '#8aa2b2' : '#f6f9f6', color: side === 'SELL' ? '#ffffff' : '#101912', fontWeight: 600 }}>
               Sell {token}
             </button>
           </div>
         </fieldset>
 
         <div>
-          <label htmlFor="amount-input" style={{ display: 'block', marginBottom: '6px', fontWeight: 600 }}>Order Amount ($ USD)</label>
-          <input id="amount-input" type="number" min="1" step="any" value={amount} onChange={(e) => setAmount(e.target.value)} style={{ width: '100%', minHeight: '44px', padding: '8px 12px', borderRadius: '6px', border: '1px solid #d1d5db', fontSize: '16px', boxSizing: 'border-box' }} />
+          <label htmlFor="amount-input" style={{ display: 'block', marginBottom: '6px', fontWeight: 600, color: '#101912' }}>Order Amount ($ USD)</label>
+          <input id="amount-input" type="number" min="1" step="any" value={amount} onChange={(e) => setAmount(e.target.value)} style={{ width: '100%', minHeight: '44px', padding: '8px 12px', borderRadius: '6px', border: '1px solid #b2c8cd', backgroundColor: '#f6f9f6', color: '#101912', fontSize: '16px', boxSizing: 'border-box' }} />
         </div>
 
-        <button type="submit" data-testid="submit-order-button" style={{ minHeight: '44px', minWidth: '44px', padding: '12px', backgroundColor: '#2563eb', color: '#ffffff', border: 'none', borderRadius: '6px', fontSize: '16px', fontWeight: 700, cursor: 'pointer' }}>
+        <button type="submit" data-testid="submit-order-button" style={{ minHeight: '44px', minWidth: '44px', padding: '12px', backgroundColor: '#6b9e75', color: '#ffffff', border: 'none', borderRadius: '6px', fontSize: '16px', fontWeight: 700, cursor: 'pointer' }}>
           Execute Paper Order
         </button>
 
         {submitted && (
-          <div role="status" aria-live="polite" style={{ padding: '12px', backgroundColor: '#dcfce7', borderRadius: '6px', color: '#15803d' }}>
+          <div role="status" aria-live="polite" style={{ padding: '12px', backgroundColor: 'rgba(107, 158, 117, 0.15)', border: '1px solid #6b9e75', borderRadius: '6px', color: '#6b9e75' }}>
             Order submitted: {side} ${amount} of {token}
           </div>
         )}

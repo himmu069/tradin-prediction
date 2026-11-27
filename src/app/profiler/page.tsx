@@ -17,7 +17,7 @@ function ProfilerPageContent() {
 
 export default function ProfilerPage() {
   return (
-    <Suspense fallback={<div className="min-h-screen bg-[#080D1A]" />}>
+    <Suspense fallback={<div className="min-h-screen bg-[#f6f9f6]" />}>
       <ProfilerPageContent />
     </Suspense>
   );

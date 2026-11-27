@@ -44,7 +44,7 @@ const COMMANDS = [
 ];
 
 /**
- * Tab 4 — Verification Suites (Cyber-Violet Terminal Design).
+ * Tab 4 — Verification Suites (Institutional Terminal Design).
  *
  * @param props - Component properties
  * @returns React element
@@ -98,15 +98,15 @@ export function Tab4VerificationSuites({ apiUrl }: Tab4Props): React.JSX.Element
         <Btn onClick={runSelfTest} loading={selfTestLoading} label="Execute 8-Check Runtime Self-Test" />
         {selfTest && (
           <div style={{ marginTop: 12 }}>
-            <div style={{ fontSize: 13, fontWeight: 700, color: selfTest.success ? '#34d399' : '#f87171', marginBottom: 8 }}>
+            <div style={{ fontSize: 13, fontWeight: 700, color: selfTest.success ? '#6b9e75' : '#8aa2b2', marginBottom: 8 }}>
               ✓ All {selfTest.passed} / {selfTest.tests.length} checks passed in {selfTest.totalDurationMs}ms
             </div>
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(260px, 1fr))', gap: 6 }}>
               {selfTest.tests.map((t) => (
                 <div key={t.name} style={checkItem}>
-                  <span style={{ color: t.passed ? '#34d399' : '#f87171', fontWeight: 800 }}>✓</span>
-                  <span style={{ color: '#e2e8f0', fontSize: 12 }}>{t.name}</span>
-                  <span style={{ color: '#94a3b8', fontSize: 11, marginLeft: 'auto' }}>{t.durationMs}ms</span>
+                  <span style={{ color: t.passed ? '#6b9e75' : '#8aa2b2', fontWeight: 800 }}>✓</span>
+                  <span style={{ color: '#101912', fontSize: 12 }}>{t.name}</span>
+                  <span style={{ color: '#8aa2b2', fontSize: 11, marginLeft: 'auto' }}>{t.durationMs}ms</span>
                 </div>
               ))}
             </div>
@@ -124,9 +124,9 @@ export function Tab4VerificationSuites({ apiUrl }: Tab4Props): React.JSX.Element
           <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap', marginTop: 12 }}>
             {(['statements', 'branches', 'functions', 'lines'] as const).map((m) => (
               <div key={m} style={statBox}>
-                <span style={{ fontSize: 11, color: '#94a3b8', textTransform: 'uppercase' }}>{m}</span>
-                <span style={{ fontSize: 18, fontWeight: 800, color: '#34d399' }}>{coverage.metrics?.[m].pct}%</span>
-                <span style={{ fontSize: 10, color: '#64748b' }}>Target: 85%</span>
+                <span style={{ fontSize: 11, color: '#8aa2b2', textTransform: 'uppercase' }}>{m}</span>
+                <span style={{ fontSize: 18, fontWeight: 800, color: '#6b9e75' }}>{coverage.metrics?.[m].pct}%</span>
+                <span style={{ fontSize: 10, color: '#8aa2b2' }}>Target: 85%</span>
               </div>
             ))}
           </div>
@@ -139,8 +139,8 @@ export function Tab4VerificationSuites({ apiUrl }: Tab4Props): React.JSX.Element
           {COMMANDS.map((c) => (
             <div key={c.cmd} style={cmdRow}>
               <div>
-                <div style={{ color: '#94a3b8', fontSize: 11 }}>{c.label}</div>
-                <code style={{ color: '#a78bfa', fontSize: 12 }}>{c.cmd}</code>
+                <div style={{ color: '#8aa2b2', fontSize: 11 }}>{c.label}</div>
+                <code style={{ color: '#6b9e75', fontSize: 12 }}>{c.cmd}</code>
               </div>
               <button
                 type="button"
@@ -161,7 +161,7 @@ export function Tab4VerificationSuites({ apiUrl }: Tab4Props): React.JSX.Element
         <div style={{ display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap' }}>
           <select value={errorType} onChange={(e): void => setErrorType(e.target.value as ErrorType)} style={cyberSelect}>
             {ERROR_TYPES.map((t) => (
-              <option key={t} value={t} style={{ background: '#1c1236' }}>
+              <option key={t} value={t} style={{ background: '#ffffff', color: '#101912' }}>
                 {t}
               </option>
             ))}
@@ -176,8 +176,8 @@ export function Tab4VerificationSuites({ apiUrl }: Tab4Props): React.JSX.Element
   );
 }
 
-const checkItem: React.CSSProperties = { background: '#0c0717', border: '1px solid #28194a', borderRadius: 6, padding: '6px 10px', display: 'flex', alignItems: 'center', gap: 8 };
-const statBox: React.CSSProperties = { background: '#1c1236', border: '1px solid #321e5c', borderRadius: 8, padding: '8px 14px', display: 'flex', flexDirection: 'column' };
-const cmdRow: React.CSSProperties = { background: '#0a0614', border: '1px solid #28194a', borderRadius: 6, padding: '6px 12px', display: 'flex', justifyContent: 'space-between', alignItems: 'center' };
-const copyBtn: React.CSSProperties = { background: '#241447', border: '1px solid #4f2d8a', color: '#c4b5fd', borderRadius: 4, padding: '3px 8px', fontSize: 11, cursor: 'pointer' };
-const preStyle: React.CSSProperties = { marginTop: 10, background: '#0a0614', border: '1px solid #301f57', borderRadius: 8, padding: 10, fontSize: 11, color: '#cbd5e1', overflowX: 'auto' };
+const checkItem: React.CSSProperties = { background: '#f6f9f6', border: '1px solid #b2c8cd', borderRadius: 6, padding: '6px 10px', display: 'flex', alignItems: 'center', gap: 8 };
+const statBox: React.CSSProperties = { background: '#f6f9f6', border: '1px solid #b2c8cd', borderRadius: 8, padding: '8px 14px', display: 'flex', flexDirection: 'column' };
+const cmdRow: React.CSSProperties = { background: '#f6f9f6', border: '1px solid #b2c8cd', borderRadius: 6, padding: '6px 12px', display: 'flex', justifyContent: 'space-between', alignItems: 'center' };
+const copyBtn: React.CSSProperties = { background: '#ffffff', border: '1px solid #b2c8cd', color: '#101912', borderRadius: 4, padding: '3px 8px', fontSize: 11, cursor: 'pointer' };
+const preStyle: React.CSSProperties = { marginTop: 10, background: '#f6f9f6', border: '1px solid #b2c8cd', borderRadius: 8, padding: 10, fontSize: 11, color: '#101912', overflowX: 'auto' };

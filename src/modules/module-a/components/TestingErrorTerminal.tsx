@@ -10,6 +10,7 @@ import { Tab2Sanitation } from './tabs/Tab2Sanitation';
 import { Tab3Volatility } from './tabs/Tab3Volatility';
 import { Tab4VerificationSuites } from './tabs/Tab4VerificationSuites';
 import { Tab5Usability } from './tabs/Tab5Usability';
+import { TransitionPanel } from '@/components/motion-primitives/transition-panel';
 
 export const TABS = [
   { id: 'rate-limiting', label: 'API Rate Limiting', icon: '⚡', description: 'Token bucket throttles & RPC backoff' },
@@ -107,9 +108,9 @@ export function TestingErrorTerminal({
       style={{
         width: '100%',
         minHeight: '100%',
-        background: '#090514',
-        color: '#ffffff',
-        fontFamily: '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Inter", sans-serif',
+        background: 'transparent',
+        color: '#101912',
+        fontFamily: 'inherit',
         display: 'flex',
         flexDirection: 'column',
         margin: 0,
@@ -153,8 +154,8 @@ export function TestingErrorTerminal({
         aria-label="Testing & Reliability Tabs"
         role="tablist"
         style={{
-          background: '#120b22',
-          borderBottom: '1px solid #281a49',
+          background: '#ffffff',
+          borderBottom: '1px solid #b2c8cd',
           padding: '10px 24px',
           display: 'flex',
           gap: 12,
@@ -185,16 +186,16 @@ export function TestingErrorTerminal({
                 minHeight: 46,
                 padding: '10px 20px',
                 background: isActive
-                  ? 'linear-gradient(135deg, #8b5cf6, #6366f1)'
-                  : 'rgba(255, 255, 255, 0.03)',
-                color: isActive ? '#ffffff' : '#94a3b8',
-                border: isActive ? '1px solid #c084fc' : '1px solid #281a49',
+                  ? '#6b9e75'
+                  : '#f6f9f6',
+                color: isActive ? '#ffffff' : '#101912',
+                border: isActive ? '1px solid #6b9e75' : '1px solid #b2c8cd',
                 borderRadius: 8,
                 fontWeight: 700,
                 fontSize: 13,
                 cursor: 'pointer',
                 whiteSpace: 'nowrap',
-                boxShadow: isActive ? '0 0 16px rgba(139, 92, 246, 0.45)' : 'none',
+                boxShadow: 'none',
                 transition: 'all 0.15s ease',
                 display: 'inline-flex',
                 alignItems: 'center',
@@ -218,14 +219,24 @@ export function TestingErrorTerminal({
           padding: '24px',
           width: '100%',
           boxSizing: 'border-box',
-          background: '#090514',
+          background: 'transparent',
         }}
       >
-        {activeTab === 'rate-limiting' && <Tab1RateLimiting apiUrl={apiUrl} />}
-        {activeTab === 'sanitation' && <Tab2Sanitation apiUrl={apiUrl} />}
-        {activeTab === 'volatility' && <Tab3Volatility apiUrl={apiUrl} />}
-        {activeTab === 'verification' && <Tab4VerificationSuites apiUrl={apiUrl} />}
-        {activeTab === 'usability' && <Tab5Usability apiUrl={apiUrl} />}
+        <TransitionPanel
+          activeIndex={Math.max(0, TABS.findIndex((t) => t.id === activeTab))}
+          transition={{ duration: 0.18, ease: "easeInOut" }}
+          variants={{
+            enter: { opacity: 0, y: 4 },
+            center: { opacity: 1, y: 0 },
+            exit: { opacity: 0, y: -4 },
+          }}
+        >
+          <Tab1RateLimiting apiUrl={apiUrl} />
+          <Tab2Sanitation apiUrl={apiUrl} />
+          <Tab3Volatility apiUrl={apiUrl} />
+          <Tab4VerificationSuites apiUrl={apiUrl} />
+          <Tab5Usability apiUrl={apiUrl} />
+        </TransitionPanel>
       </main>
 
       {/* Live Event Terminal */}

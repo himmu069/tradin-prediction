@@ -24,7 +24,7 @@ const VIEWPORTS: ViewportPreset[] = [
 ];
 
 /**
- * Tab 5 — Interface Usability (Cyber-Violet Terminal Design).
+ * Tab 5 — Interface Usability (Institutional Terminal Design).
  */
 export function Tab5Usability({ apiUrl: _apiUrl }: Tab5Props): React.JSX.Element {
   const [viewport, setViewport] = useState<ViewportPreset>(VIEWPORTS[2]!);
@@ -68,12 +68,12 @@ export function Tab5Usability({ apiUrl: _apiUrl }: Tab5Props): React.JSX.Element
         </div>
         <div
           style={{
-            border: '2px solid #382463',
+            border: '1px solid #b2c8cd',
             borderRadius: 8,
             overflow: 'hidden',
             width: containerWidth,
             height: Math.min(viewport.height * scale, 340),
-            background: '#090514',
+            background: '#ffffff',
           }}
         >
           <iframe
@@ -99,12 +99,12 @@ export function Tab5Usability({ apiUrl: _apiUrl }: Tab5Props): React.JSX.Element
         {violations !== null && (
           <div style={{ marginTop: 12 }}>
             {violations.length === 0 ? (
-              <p style={{ color: '#34d399', fontWeight: 800, margin: 0 }}>
+              <p style={{ color: '#6b9e75', fontWeight: 800, margin: 0 }}>
                 ✓ 0 WCAG 2.1 AA Violations Found. System fully compliant.
               </p>
             ) : (
               violations.map((v) => (
-                <div key={v.id} style={{ color: '#f87171', fontSize: 12, marginBottom: 4 }}>
+                <div key={v.id} style={{ color: '#8aa2b2', fontSize: 12, marginBottom: 4 }}>
                   [{v.impact}] {v.id}: {v.description}
                 </div>
               ))

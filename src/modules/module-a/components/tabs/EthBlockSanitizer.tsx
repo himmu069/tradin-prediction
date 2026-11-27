@@ -73,20 +73,20 @@ export function EthBlockSanitizer({ apiUrl }: EthBlockSanitizerProps): React.JSX
       </div>
 
       {report && (
-        <div style={{ marginBottom: 16, background: '#190f30', padding: 12, borderRadius: 8, fontSize: 12 }}>
-          <div style={{ color: '#c4b5fd', fontWeight: 700, marginBottom: 4 }}>
+        <div style={{ marginBottom: 16, background: '#f6f9f6', border: '1px solid #b2c8cd', padding: 12, borderRadius: 8, fontSize: 12 }}>
+          <div style={{ color: '#101912', fontWeight: 700, marginBottom: 4 }}>
             Block {report.blockNumber} ({report.total} txs)
           </div>
           <div style={{ display: 'flex', gap: 10 }}>
-            <span style={{ color: '#34d399', fontWeight: 800 }}>✓ {report.accepted} Accepted</span>
-            <span style={{ color: '#f87171', fontWeight: 800 }}>✕ {report.quarantined} Quarantined</span>
+            <span style={{ color: '#6b9e75', fontWeight: 800 }}>✓ {report.accepted} Accepted</span>
+            <span style={{ color: '#8aa2b2', fontWeight: 800 }}>✕ {report.quarantined} Quarantined</span>
           </div>
         </div>
       )}
 
-      <div style={{ borderTop: '1px solid #281a49', paddingTop: 14 }}>
+      <div style={{ borderTop: '1px solid #b2c8cd', paddingTop: 14 }}>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 }}>
-          <span style={{ fontSize: 12, fontWeight: 700, color: '#c4b5fd' }}>
+          <span style={{ fontSize: 12, fontWeight: 700, color: '#101912' }}>
             Sanitize Wallet History (Birdeye)
           </span>
           <HonestBadge type="LIVE" source="Birdeye" />
@@ -98,10 +98,10 @@ export function EthBlockSanitizer({ apiUrl }: EthBlockSanitizerProps): React.JSX
             onChange={(e) => setWallet(e.target.value)}
             style={{
               flex: '1 1 260px',
-              background: '#0a0515',
-              border: '1px solid #36225e',
+              background: '#f6f9f6',
+              border: '1px solid #b2c8cd',
               borderRadius: 6,
-              color: '#ffffff',
+              color: '#101912',
               padding: '8px 12px',
               fontSize: 12,
             }}
@@ -109,7 +109,7 @@ export function EthBlockSanitizer({ apiUrl }: EthBlockSanitizerProps): React.JSX
           <Btn onClick={sanitizeWallet} label="Sanitize Wallet" variant="secondary" />
         </div>
         {walletReport && (
-          <div style={{ marginTop: 8, fontSize: 12, color: walletReport.includes('not configured') ? '#fbbf24' : '#34d399' }}>
+          <div style={{ marginTop: 8, fontSize: 12, color: walletReport.includes('not configured') ? '#8aa2b2' : '#6b9e75' }}>
             {walletReport}
           </div>
         )}

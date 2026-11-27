@@ -59,12 +59,12 @@ export function TouchAndKeyboardSection(): React.JSX.Element {
         {touchTargets !== null && (
           <div style={{ marginTop: 12 }}>
             {touchTargets.length === 0 ? (
-              <p style={{ color: '#34d399', fontWeight: 800, margin: 0 }}>
+              <p style={{ color: '#6b9e75', fontWeight: 800, margin: 0 }}>
                 ✓ All interactive controls satisfy the 44px touch guideline.
               </p>
             ) : (
               touchTargets.map((t, idx) => (
-                <div key={idx} style={{ color: '#f87171', fontSize: 12 }}>
+                <div key={idx} style={{ color: '#8aa2b2', fontSize: 12 }}>
                   {t.tag} &quot;{t.text}&quot; height: {t.height}px (requires &gt;= 44px)
                 </div>
               ))
@@ -81,11 +81,11 @@ export function TouchAndKeyboardSection(): React.JSX.Element {
         <Btn onClick={testKeyboardNav} label="Test Keyboard Navigation" variant="secondary" />
         {focusables !== null && (
           <div style={{ marginTop: 12, maxHeight: 160, overflowY: 'auto' }}>
-            <div style={{ color: '#34d399', fontSize: 12, fontWeight: 700, marginBottom: 6 }}>
+            <div style={{ color: '#6b9e75', fontSize: 12, fontWeight: 700, marginBottom: 6 }}>
               {focusables.length} Focusable Elements Found in DOM Tab Order:
             </div>
             {focusables.map((f, i) => (
-              <div key={i} style={{ color: '#c4b5fd', fontSize: 11, padding: '2px 0' }}>
+              <div key={i} style={{ color: '#101912', fontSize: 11, padding: '2px 0' }}>
                 #{i + 1} &lt;{f.tag}&gt; &quot;{f.text}&quot; (tabindex: {f.tabIndex})
               </div>
             ))}

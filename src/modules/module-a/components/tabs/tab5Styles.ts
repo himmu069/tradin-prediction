@@ -1,23 +1,24 @@
 import React from 'react';
 
 export const cardStyle: React.CSSProperties = {
-  background: '#130c24',
-  border: '1px solid #281a49',
+  background: '#ffffff',
+  border: '1px solid #b2c8cd',
   borderRadius: 12,
   padding: 20,
+  boxShadow: '0 1px 3px rgba(16, 25, 18, 0.05)',
 };
 
 export const titleStyle: React.CSSProperties = {
   fontSize: 12,
   fontWeight: 800,
-  color: '#c4b5fd',
+  color: '#101912',
   letterSpacing: '0.06em',
 };
 
 export const vpBtn: React.CSSProperties = {
-  background: '#1c1236',
-  color: '#c4b5fd',
-  border: '1px solid #36225e',
+  background: '#f6f9f6',
+  color: '#101912',
+  border: '1px solid #b2c8cd',
   borderRadius: 6,
   padding: '8px 14px',
   fontSize: 12,
@@ -27,15 +28,15 @@ export const vpBtn: React.CSSProperties = {
 };
 
 export const activeVpBtn: React.CSSProperties = {
-  background: 'linear-gradient(135deg, #8b5cf6, #6366f1)',
+  background: '#6b9e75',
   color: '#ffffff',
-  border: '1px solid #c084fc',
+  border: '1px solid #6b9e75',
   borderRadius: 6,
   padding: '8px 14px',
   fontSize: 12,
   fontWeight: 700,
   cursor: 'pointer',
   minHeight: 44,
-  boxShadow: '0 0 12px rgba(139, 92, 246, 0.4)',
+  boxShadow: 'none',
 };
 

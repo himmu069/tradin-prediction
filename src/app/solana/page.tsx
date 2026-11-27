@@ -6,7 +6,7 @@ import { WalletProfiler } from "@/modules/module-b";
 
 export default function SolanaPage() {
   return (
-    <Suspense fallback={<div className="min-h-screen bg-[#080D1A]" />}>
+    <Suspense fallback={<div className="min-h-screen bg-[#f6f9f6]" />}>
       <Layout currentModule="solana">
         <WalletProfiler chain="solana" hideSidebar />
       </Layout>

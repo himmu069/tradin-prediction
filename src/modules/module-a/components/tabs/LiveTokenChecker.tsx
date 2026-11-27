@@ -106,9 +106,9 @@ export function LiveTokenChecker({ apiUrl }: LiveTokenCheckerProps): React.JSX.E
 
   // Trend color determination
   const isPositiveTrend = prices.length > 1 ? prices[prices.length - 1]! >= prices[0]! : true;
-  const strokeColor = isPositiveTrend ? '#34d399' : '#f43f5e';
-  const startGradientColor = isPositiveTrend ? '#10b981' : '#f43f5e';
-  const endGradientColor = isPositiveTrend ? '#06b6d4' : '#8b5cf6';
+  const strokeColor = isPositiveTrend ? '#6b9e75' : '#8aa2b2';
+  const startGradientColor = isPositiveTrend ? '#6b9e75' : '#8aa2b2';
+  const endGradientColor = isPositiveTrend ? '#6b9e75' : '#8aa2b2';
 
   const hoveredPoint = hoverIndex !== null && points[hoverIndex] ? points[hoverIndex] : null;
 
@@ -124,12 +124,9 @@ export function LiveTokenChecker({ apiUrl }: LiveTokenCheckerProps): React.JSX.E
     if (!result) return null;
     const status = result.anomalyStatus ?? (result.outlier.isOutlier ? 'VOLATILE' : 'NORMAL');
     if (status === 'NORMAL') {
-      return <span style={{ color: '#34d399', fontWeight: 800 }}>NORMAL</span>;
+      return <span style={{ color: '#6b9e75', fontWeight: 800 }}>NORMAL</span>;
     }
-    if (status === 'ELEVATED') {
-      return <span style={{ color: '#fbbf24', fontWeight: 800 }}>ELEVATED</span>;
-    }
-    return <span style={{ color: '#f87171', fontWeight: 800 }}>VOLATILE</span>;
+    return <span style={{ color: '#8aa2b2', fontWeight: 800 }}>{status}</span>;
   };
 
   return (
@@ -141,7 +138,7 @@ export function LiveTokenChecker({ apiUrl }: LiveTokenCheckerProps): React.JSX.E
 
       {/* Token Selector & Trigger Bar */}
       <div style={{ display: 'flex', gap: 10, alignItems: 'center', marginBottom: 16, flexWrap: 'wrap' }}>
-        <label htmlFor="token-symbol-select" style={{ fontSize: 12, color: '#94a3b8', fontWeight: 600 }}>
+        <label htmlFor="token-symbol-select" style={{ fontSize: 12, color: '#8aa2b2', fontWeight: 600 }}>
           ASSET PAIR:
         </label>
         <select
@@ -149,10 +146,10 @@ export function LiveTokenChecker({ apiUrl }: LiveTokenCheckerProps): React.JSX.E
           value={symbol}
           onChange={(e) => handleSymbolChange(e.target.value as SupportedTokenSymbol)}
           style={{
-            background: '#0a0515',
-            border: '1px solid #36225e',
+            background: '#f6f9f6',
+            border: '1px solid #b2c8cd',
             borderRadius: 6,
-            color: '#ffffff',
+            color: '#101912',
             padding: '8px 14px',
             fontSize: 13,
             fontWeight: 700,
@@ -162,7 +159,7 @@ export function LiveTokenChecker({ apiUrl }: LiveTokenCheckerProps): React.JSX.E
           aria-label="Select token asset for volatility audit"
         >
           {TOKEN_CONFIGS.map((t) => (
-            <option key={t.symbol} value={t.symbol} style={{ background: '#1c1236' }}>
+            <option key={t.symbol} value={t.symbol} style={{ background: '#ffffff', color: '#101912' }}>
               {t.label}
             </option>
           ))}
@@ -175,8 +172,8 @@ export function LiveTokenChecker({ apiUrl }: LiveTokenCheckerProps): React.JSX.E
         />
 
         {result?.spread24h !== undefined && (
-          <span style={{ fontSize: 11, color: '#94a3b8', marginLeft: 'auto' }}>
-            24h Spread: <strong style={{ color: result.spread24h > 3.0 ? '#fbbf24' : '#38bdf8' }}>{result.spread24h.toFixed(2)}%</strong>
+          <span style={{ fontSize: 11, color: '#8aa2b2', marginLeft: 'auto' }}>
+            24h Spread: <strong style={{ color: '#6b9e75' }}>{result.spread24h.toFixed(2)}%</strong>
           </span>
         )}
       </div>
@@ -186,28 +183,28 @@ export function LiveTokenChecker({ apiUrl }: LiveTokenCheckerProps): React.JSX.E
         <div style={{ opacity: loading ? 0.6 : 1, transition: 'opacity 0.2s ease' }}>
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: 10, marginBottom: 14 }}>
             <div style={statBox}>
-              <span style={{ color: '#94a3b8', fontSize: 11 }}>Live Price ({symbol})</span>
-              <span style={{ fontSize: 18, fontWeight: 800, color: '#38bdf8' }}>
+              <span style={{ color: '#8aa2b2', fontSize: 11 }}>Live Price ({symbol})</span>
+              <span style={{ fontSize: 18, fontWeight: 800, color: '#101912' }}>
                 {formatPrice(result.price)}
               </span>
             </div>
 
             <div style={statBox}>
-              <span style={{ color: '#94a3b8', fontSize: 11 }}>Pool Liquidity</span>
-              <span style={{ fontSize: 18, fontWeight: 800, color: '#c084fc' }}>
+              <span style={{ color: '#8aa2b2', fontSize: 11 }}>Pool Liquidity</span>
+              <span style={{ fontSize: 18, fontWeight: 800, color: '#6b9e75' }}>
                 ${Math.round(result.liquidity).toLocaleString()}
               </span>
             </div>
 
             <div style={statBox}>
-              <span style={{ color: '#94a3b8', fontSize: 11 }}>Price Impact</span>
-              <span style={{ fontSize: 18, fontWeight: 800, color: result.priceImpactPercent > 0.05 ? '#fbbf24' : '#34d399' }}>
+              <span style={{ color: '#8aa2b2', fontSize: 11 }}>Price Impact</span>
+              <span style={{ fontSize: 18, fontWeight: 800, color: '#101912' }}>
                 {result.priceImpactPercent.toFixed(3)}%
               </span>
             </div>
 
             <div style={statBox}>
-              <span style={{ color: '#94a3b8', fontSize: 11 }}>Anomaly Status</span>
+              <span style={{ color: '#8aa2b2', fontSize: 11 }}>Anomaly Status</span>
               <span style={{ fontSize: 18 }}>
                 {getAnomalyBadge()}
               </span>
@@ -218,25 +215,25 @@ export function LiveTokenChecker({ apiUrl }: LiveTokenCheckerProps): React.JSX.E
           {prices.length > 1 && (
             <div
               style={{
-                background: '#090514',
-                border: '1px solid #281a49',
+                background: '#ffffff',
+                border: '1px solid #b2c8cd',
                 borderRadius: 8,
                 padding: '14px 16px',
                 position: 'relative',
               }}
             >
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8, flexWrap: 'wrap', gap: 8 }}>
-                <div style={{ fontSize: 11, color: '#94a3b8', fontWeight: 600 }}>
+                <div style={{ fontSize: 11, color: '#8aa2b2', fontWeight: 600 }}>
                   240-Sample Rolling History (24 points - Last 24 Hours)
                 </div>
                 <div style={{ display: 'flex', gap: 12, fontSize: 11 }}>
-                  <span style={{ color: '#64748b' }}>
-                    Low: <strong style={{ color: '#e2e8f0' }}>{formatPrice(minPrice)}</strong>
+                  <span style={{ color: '#8aa2b2' }}>
+                    Low: <strong style={{ color: '#101912' }}>{formatPrice(minPrice)}</strong>
                   </span>
-                  <span style={{ color: '#64748b' }}>
-                    High: <strong style={{ color: '#e2e8f0' }}>{formatPrice(maxPrice)}</strong>
+                  <span style={{ color: '#8aa2b2' }}>
+                    High: <strong style={{ color: '#101912' }}>{formatPrice(maxPrice)}</strong>
                   </span>
-                  <span style={{ color: isPositiveTrend ? '#34d399' : '#f87171', fontWeight: 700 }}>
+                  <span style={{ color: isPositiveTrend ? '#6b9e75' : '#8aa2b2', fontWeight: 700 }}>
                     {isPositiveTrend ? '▲ Bullish' : '▼ Bearish'} Trajectory
                   </span>
                 </div>
@@ -255,15 +252,15 @@ export function LiveTokenChecker({ apiUrl }: LiveTokenCheckerProps): React.JSX.E
                       <stop offset="100%" stopColor={endGradientColor} />
                     </linearGradient>
                     <linearGradient id={`area-${gradientId}`} x1="0" y1="0" x2="0" y2="1">
-                      <stop offset="0%" stopColor={strokeColor} stopOpacity="0.25" />
+                      <stop offset="0%" stopColor={strokeColor} stopOpacity="0.2" />
                       <stop offset="100%" stopColor={strokeColor} stopOpacity="0.0" />
                     </linearGradient>
                   </defs>
 
                   {/* Horizontal Guideline Grids */}
-                  <line x1={paddingX} y1={paddingY} x2={svgWidth - paddingX} y2={paddingY} stroke="#1f143d" strokeDasharray="3 3" />
-                  <line x1={paddingX} y1={svgHeight / 2} x2={svgWidth - paddingX} y2={svgHeight / 2} stroke="#1f143d" strokeDasharray="3 3" />
-                  <line x1={paddingX} y1={svgHeight - paddingY} x2={svgWidth - paddingX} y2={svgHeight - paddingY} stroke="#1f143d" strokeDasharray="3 3" />
+                  <line x1={paddingX} y1={paddingY} x2={svgWidth - paddingX} y2={paddingY} stroke="#b2c8cd" strokeDasharray="3 3" />
+                  <line x1={paddingX} y1={svgHeight / 2} x2={svgWidth - paddingX} y2={svgHeight / 2} stroke="#b2c8cd" strokeDasharray="3 3" />
+                  <line x1={paddingX} y1={svgHeight - paddingY} x2={svgWidth - paddingX} y2={svgHeight - paddingY} stroke="#b2c8cd" strokeDasharray="3 3" />
 
                   {/* Shaded Area Under Curve */}
                   <path d={areaPath} fill={`url(#area-${gradientId})`} />
@@ -297,7 +294,7 @@ export function LiveTokenChecker({ apiUrl }: LiveTokenCheckerProps): React.JSX.E
                             y1={paddingY}
                             x2={pt.x}
                             y2={svgHeight - paddingY}
-                            stroke="#8b5cf6"
+                            stroke="#b2c8cd"
                             strokeWidth="1"
                             strokeDasharray="2 2"
                           />
@@ -313,7 +310,7 @@ export function LiveTokenChecker({ apiUrl }: LiveTokenCheckerProps): React.JSX.E
                       cx={points[points.length - 1]!.x}
                       cy={points[points.length - 1]!.y}
                       r="6"
-                      fill="#ef4444"
+                      fill="#8aa2b2"
                       stroke="#ffffff"
                       strokeWidth="2"
                     />
@@ -328,20 +325,20 @@ export function LiveTokenChecker({ apiUrl }: LiveTokenCheckerProps): React.JSX.E
                       top: 4,
                       left: `calc(${(hoveredPoint.x / svgWidth) * 100}% - 70px)`,
                       pointerEvents: 'none',
-                      background: '#1c1236',
-                      border: '1px solid #7c3aed',
+                      background: '#ffffff',
+                      border: '1px solid #b2c8cd',
                       borderRadius: 6,
                       padding: '4px 8px',
                       fontSize: 11,
-                      color: '#ffffff',
-                      boxShadow: '0 4px 12px rgba(0, 0, 0, 0.6)',
+                      color: '#101912',
+                      boxShadow: '0 4px 12px rgba(16, 25, 18, 0.08)',
                       whiteSpace: 'nowrap',
                       zIndex: 10,
                     }}
                   >
-                    <div style={{ color: '#c4b5fd', fontWeight: 700 }}>{formatPrice(hoveredPoint.price)}</div>
+                    <div style={{ color: '#101912', fontWeight: 700 }}>{formatPrice(hoveredPoint.price)}</div>
                     {hoveredPoint.sample?.timestamp && (
-                      <div style={{ color: '#94a3b8', fontSize: 10 }}>
+                      <div style={{ color: '#8aa2b2', fontSize: 10 }}>
                         {new Date(hoveredPoint.sample.timestamp).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
                       </div>
                     )}

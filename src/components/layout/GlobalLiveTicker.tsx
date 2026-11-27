@@ -1,7 +1,8 @@
 "use client";
 
 import { Flame } from "lucide-react";
-import { useLivePrices, formatTickerPrice, formatTickerChange } from "@/utils/useLivePrices";
+import { useLivePrices, formatTickerChange } from "@/utils/useLivePrices";
+import { SlidingNumber } from "@/components/motion-primitives/sliding-number";
 
 interface GlobalLiveTickerProps {
   onSelectAsset?: (asset: string) => void;
@@ -18,20 +19,20 @@ export function GlobalLiveTicker({ onSelectAsset, activeAsset }: GlobalLiveTicke
 
   const getTickPulseClass = (tickDirection: "up" | "down" | null) => {
     if (tickDirection === "up") {
-      return "text-emerald-300 bg-emerald-500/20 px-1 rounded transition-colors duration-200 ring-1 ring-emerald-500/30";
+      return "text-[#6b9e75] bg-[#6b9e75]/10 px-1 rounded ring-1 ring-[#6b9e75]/30";
     }
     if (tickDirection === "down") {
-      return "text-rose-300 bg-rose-500/20 px-1 rounded transition-colors duration-200 ring-1 ring-rose-500/30";
+      return "text-[#8aa2b2] bg-[#8aa2b2]/10 px-1 rounded ring-1 ring-[#8aa2b2]/30";
     }
-    return "text-white transition-colors duration-500";
+    return "text-[#101912]";
   };
 
   return (
-    <div className="bg-[#090713] border-b border-purple-900/30 px-4 py-1.5 flex items-center justify-between text-xs font-mono overflow-x-auto scrollbar-none gap-4">
+    <div className="bg-[#ffffff]/90 backdrop-blur-md border-b border-[#b2c8cd] px-4 py-1.5 flex items-center justify-between text-xs font-mono overflow-x-auto scrollbar-none gap-4">
       {/* Live Market Feeds */}
       <div className="flex items-center space-x-4 shrink-0">
-        <div className="inline-flex items-center space-x-1.5 px-2 py-0.5 rounded-md bg-purple-500/15 text-purple-300 border border-purple-500/30 font-bold uppercase text-[11px] shrink-0">
-          <span className="w-1.5 h-1.5 rounded-full bg-purple-400 animate-pulse" />
+        <div className="inline-flex items-center space-x-1.5 px-2 py-0.5 rounded-md bg-[#6b9e75]/10 text-[#6b9e75] border border-[#6b9e75]/30 font-bold uppercase text-[11px] shrink-0">
+          <span className="w-1.5 h-1.5 rounded-full bg-[#6b9e75]" />
           <span>LIVE MARKET</span>
         </div>
 
@@ -39,18 +40,19 @@ export function GlobalLiveTicker({ onSelectAsset, activeAsset }: GlobalLiveTicke
         <button
           type="button"
           onClick={() => onSelectAsset?.("BTC")}
-          className={`flex items-center space-x-1.5 hover:text-white shrink-0 transition-colors cursor-pointer ${
-            activeAsset === "BTC" ? "text-purple-300 font-bold" : ""
+          className={`flex items-center space-x-1.5 hover:text-[#6b9e75] shrink-0 transition-colors cursor-pointer ${
+            activeAsset === "BTC" ? "text-[#6b9e75] font-bold" : ""
           }`}
           title="Bitcoin (BTC / USD)"
         >
-          <span className="text-slate-400">BTC/USD</span>
-          <span className={`font-bold font-mono ${getTickPulseClass(prices.BTC.tickDirection)}`}>
-            {formatTickerPrice("BTC", prices.BTC.price)}
+          <span className="text-[#8aa2b2]">BTC/USD</span>
+          <span className={`font-bold font-mono inline-flex items-center ${getTickPulseClass(prices.BTC.tickDirection)}`}>
+            <span>$</span>
+            <SlidingNumber value={Math.round(prices.BTC.price || 0)} />
           </span>
           <span
             className={`font-bold font-mono ${
-              btcChange.isPositive ? "text-emerald-400" : "text-rose-400"
+              btcChange.isPositive ? "text-[#6b9e75]" : "text-[#8aa2b2]"
             }`}
           >
             {btcChange.text}
@@ -61,18 +63,19 @@ export function GlobalLiveTicker({ onSelectAsset, activeAsset }: GlobalLiveTicke
         <button
           type="button"
           onClick={() => onSelectAsset?.("WETH")}
-          className={`flex items-center space-x-1.5 hover:text-white shrink-0 transition-colors cursor-pointer ${
-            activeAsset === "WETH" ? "text-purple-300 font-bold" : ""
+          className={`flex items-center space-x-1.5 hover:text-[#6b9e75] shrink-0 transition-colors cursor-pointer ${
+            activeAsset === "WETH" ? "text-[#6b9e75] font-bold" : ""
           }`}
           title="Ethereum (ETH / USD)"
         >
-          <span className="text-slate-400">ETH/USD</span>
-          <span className={`font-bold font-mono ${getTickPulseClass(prices.ETH.tickDirection)}`}>
-            {formatTickerPrice("ETH", prices.ETH.price)}
+          <span className="text-[#8aa2b2]">ETH/USD</span>
+          <span className={`font-bold font-mono inline-flex items-center ${getTickPulseClass(prices.ETH.tickDirection)}`}>
+            <span>$</span>
+            <SlidingNumber value={Math.round(prices.ETH.price || 0)} />
           </span>
           <span
             className={`font-bold font-mono ${
-              ethChange.isPositive ? "text-emerald-400" : "text-rose-400"
+              ethChange.isPositive ? "text-[#6b9e75]" : "text-[#8aa2b2]"
             }`}
           >
             {ethChange.text}
@@ -83,18 +86,19 @@ export function GlobalLiveTicker({ onSelectAsset, activeAsset }: GlobalLiveTicke
         <button
           type="button"
           onClick={() => onSelectAsset?.("SOL")}
-          className={`flex items-center space-x-1.5 hover:text-white shrink-0 transition-colors cursor-pointer ${
-            activeAsset === "SOL" ? "text-purple-300 font-bold" : ""
+          className={`flex items-center space-x-1.5 hover:text-[#6b9e75] shrink-0 transition-colors cursor-pointer ${
+            activeAsset === "SOL" ? "text-[#6b9e75] font-bold" : ""
           }`}
           title="Solana (SOL / USD)"
         >
-          <span className="text-slate-400">SOL/USD</span>
-          <span className={`font-bold font-mono ${getTickPulseClass(prices.SOL.tickDirection)}`}>
-            {formatTickerPrice("SOL", prices.SOL.price)}
+          <span className="text-[#8aa2b2]">SOL/USD</span>
+          <span className={`font-bold font-mono inline-flex items-center ${getTickPulseClass(prices.SOL.tickDirection)}`}>
+            <span>$</span>
+            <SlidingNumber value={Number((prices.SOL.price || 0).toFixed(1))} />
           </span>
           <span
             className={`font-bold font-mono ${
-              solChange.isPositive ? "text-emerald-400" : "text-rose-400"
+              solChange.isPositive ? "text-[#6b9e75]" : "text-[#8aa2b2]"
             }`}
           >
             {solChange.text}
@@ -105,18 +109,19 @@ export function GlobalLiveTicker({ onSelectAsset, activeAsset }: GlobalLiveTicke
         <button
           type="button"
           onClick={() => onSelectAsset?.("USDT")}
-          className={`flex items-center space-x-1.5 hover:text-white shrink-0 transition-colors cursor-pointer ${
-            activeAsset === "USDT" ? "text-purple-300 font-bold" : ""
+          className={`flex items-center space-x-1.5 hover:text-[#6b9e75] shrink-0 transition-colors cursor-pointer ${
+            activeAsset === "USDT" ? "text-[#6b9e75] font-bold" : ""
           }`}
           title="Tether (USDT / USD Peg)"
         >
-          <span className="text-slate-400">USDT</span>
-          <span className={`font-bold font-mono ${getTickPulseClass(prices.USDT.tickDirection)}`}>
-            {formatTickerPrice("USDT", prices.USDT.price)}
+          <span className="text-[#8aa2b2]">USDT</span>
+          <span className={`font-bold font-mono inline-flex items-center ${getTickPulseClass(prices.USDT.tickDirection)}`}>
+            <span>$</span>
+            <SlidingNumber value={Number((prices.USDT.price || 1).toFixed(2))} />
           </span>
           <span
             className={`font-bold font-mono ${
-              usdtChange.isPositive ? "text-emerald-400" : "text-rose-400"
+              usdtChange.isPositive ? "text-[#6b9e75]" : "text-[#8aa2b2]"
             }`}
           >
             {usdtChange.text}
@@ -125,35 +130,35 @@ export function GlobalLiveTicker({ onSelectAsset, activeAsset }: GlobalLiveTicke
       </div>
 
       {/* Right: Network Gas & Engine Stats */}
-      <div className="flex items-center space-x-4 shrink-0 text-slate-400">
+      <div className="flex items-center space-x-4 shrink-0 text-[#8aa2b2]">
         <span className="flex items-center space-x-1">
-          <Flame className="w-3.5 h-3.5 text-amber-400" />
+          <Flame className="w-3.5 h-3.5 text-[#6b9e75]" />
           <span>
-            ETH Gas: <strong className="text-white">12 Gwei</strong>
+            ETH Gas: <strong className="text-[#101912]">12 Gwei</strong>
           </span>
         </span>
-        <span className="hidden sm:inline text-slate-600">|</span>
+        <span className="hidden sm:inline text-[#b2c8cd]">|</span>
         <span className="hidden sm:inline">
-          SOL TPS: <strong className="text-white">2,841</strong>
+          SOL TPS: <strong className="text-[#101912]">2,841</strong>
         </span>
-        <span className="hidden sm:inline text-slate-600">|</span>
+        <span className="hidden sm:inline text-[#b2c8cd]">|</span>
 
         {/* Dynamic WebSocket Connection Status */}
         {wsStatus === "connected" && (
           <span
-            className="text-emerald-400 font-semibold flex items-center space-x-1.5"
+            className="text-[#6b9e75] font-semibold flex items-center space-x-1.5"
             title="Connected to Binance Spot Mini-Ticker WebSocket"
           >
-            <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse" />
+            <span className="w-1.5 h-1.5 rounded-full bg-[#6b9e75]" />
             <span>WebSocket: Live</span>
           </span>
         )}
         {wsStatus === "connecting" && (
           <span
-            className="text-amber-400 font-semibold flex items-center space-x-1.5"
+            className="text-[#8aa2b2] font-semibold flex items-center space-x-1.5"
             title="Connecting to Binance WebSocket stream..."
           >
-            <span className="w-1.5 h-1.5 rounded-full bg-amber-400 animate-pulse" />
+            <span className="w-1.5 h-1.5 rounded-full bg-[#8aa2b2]" />
             <span>WebSocket: Connecting...</span>
           </span>
         )}
@@ -161,10 +166,10 @@ export function GlobalLiveTicker({ onSelectAsset, activeAsset }: GlobalLiveTicke
           <button
             type="button"
             onClick={refreshPrices}
-            className="text-cyan-400 font-semibold flex items-center space-x-1.5 cursor-pointer hover:underline"
+            className="text-[#8aa2b2] hover:text-[#101912] font-semibold flex items-center space-x-1.5 cursor-pointer hover:underline"
             title="WebSocket fallback: polling live Binance REST feed every 10s. Click to refresh now."
           >
-            <span className="w-1.5 h-1.5 rounded-full bg-cyan-400" />
+            <span className="w-1.5 h-1.5 rounded-full bg-[#8aa2b2]" />
             <span>REST Feed: Active</span>
           </button>
         )}

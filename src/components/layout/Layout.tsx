@@ -21,7 +21,7 @@ export function Layout({
   currentModule,
 }: LayoutProps): React.JSX.Element {
   return (
-    <div className="min-h-screen bg-[#080D1A] text-slate-100 flex flex-col selection:bg-purple-600/30 selection:text-purple-200">
+    <div className="min-h-screen bg-transparent text-[#101912] flex flex-col selection:bg-[#b2c8cd]/40 selection:text-[#101912]">
       {/* Global Live Market Ticker */}
       {!hideTicker && <GlobalLiveTicker />}
 
@@ -46,4 +46,3 @@ export function Layout({
 }
 
 export default Layout;
-

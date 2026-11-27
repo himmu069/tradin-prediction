@@ -22,7 +22,7 @@ interface BurstRow {
 }
 
 /**
- * Tab 1 — API Rate Limiting (Cyber-Violet Terminal Design).
+ * Tab 1 — API Rate Limiting (Institutional Terminal Design).
  *
  * @param props - Component properties
  * @returns React element
@@ -93,7 +93,7 @@ export function Tab1RateLimiting({ apiUrl }: Tab1Props): React.JSX.Element {
             style={cyberSelect}
           >
             {['SOL', 'ETH', 'BTC', 'BNB'].map((s) => (
-              <option key={s} value={s} style={{ background: '#1c1236' }}>
+              <option key={s} value={s} style={{ background: '#ffffff', color: '#101912' }}>
                 {s}
               </option>
             ))}
@@ -104,8 +104,8 @@ export function Tab1RateLimiting({ apiUrl }: Tab1Props): React.JSX.Element {
         {priceResult && (
           <div style={resBox}>
             <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-              <span style={{ fontSize: 20, fontWeight: 800 }}>{priceResult.symbol}</span>
-              <span style={{ fontSize: 20, fontWeight: 800, color: '#34d399' }}>
+              <span style={{ fontSize: 20, fontWeight: 800, color: '#101912' }}>{priceResult.symbol}</span>
+              <span style={{ fontSize: 20, fontWeight: 800, color: '#6b9e75' }}>
                 ${priceResult.price?.toFixed(4)}
               </span>
               <span style={priceResult.cached ? pillWarn : pillSuccess}>
@@ -116,14 +116,14 @@ export function Tab1RateLimiting({ apiUrl }: Tab1Props): React.JSX.Element {
                   : 'FRESH LIVE'}
               </span>
             </div>
-            <div style={{ fontSize: 12, color: '#94a3b8', marginTop: 4 }}>
-              Provider: <strong style={{ color: '#c084fc' }}>{priceResult.source}</strong> ·
+            <div style={{ fontSize: 12, color: '#8aa2b2', marginTop: 4 }}>
+              Provider: <strong style={{ color: '#6b9e75' }}>{priceResult.source}</strong> ·
               API Latency:{' '}
-              <strong style={{ color: '#38bdf8' }}>
+              <strong style={{ color: '#8aa2b2' }}>
                 {priceResult.cached ? 'N/A (Served from cache)' : `${priceResult.apiLatencyMs ?? priceResult.latencyMs}ms`}
               </strong>{' '}
               · Cache Read:{' '}
-              <strong style={{ color: '#a855f7' }}>
+              <strong style={{ color: '#6b9e75' }}>
                 {priceResult.cacheReadLatencyMs ?? 0}ms
               </strong>{' '}
               · Liquidity: ${priceResult.liquidity?.toLocaleString()}

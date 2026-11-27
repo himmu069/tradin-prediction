@@ -17,7 +17,7 @@ interface VolatilityResult {
 }
 
 /**
- * Tab 3 — Volatility Handling (Cyber-Violet Terminal Design).
+ * Tab 3 — Volatility Handling (Institutional Terminal Design).
  *
  * @param props - Component properties
  * @returns React element
@@ -146,30 +146,30 @@ export function Tab3Volatility({ apiUrl }: Tab3Props): React.JSX.Element {
           <div style={cyberTitle}>CALCULATED METRICS & OUTLIER REPORT</div>
           <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap' }}>
             <div style={statBox}>
-              <span style={{ color: '#94a3b8', fontSize: 11 }}>Price Impact</span>
-              <span style={{ fontSize: 18, fontWeight: 800, color: '#38bdf8' }}>
+              <span style={{ color: '#8aa2b2', fontSize: 11 }}>Price Impact</span>
+              <span style={{ fontSize: 18, fontWeight: 800, color: '#6b9e75' }}>
                 {result.priceImpactPercent}%
               </span>
             </div>
             <div style={statBox}>
-              <span style={{ color: '#94a3b8', fontSize: 11 }}>Outlier</span>
+              <span style={{ color: '#8aa2b2', fontSize: 11 }}>Outlier</span>
               <span
                 style={{
                   fontSize: 18,
                   fontWeight: 800,
-                  color: result.outlier.isOutlier ? '#f87171' : '#34d399',
+                  color: result.outlier.isOutlier ? '#8aa2b2' : '#6b9e75',
                 }}
               >
                 {result.outlier.isOutlier ? 'DETECTED' : 'NORMAL'}
               </span>
             </div>
             <div style={statBox}>
-              <span style={{ color: '#94a3b8', fontSize: 11 }}>Kill Switch</span>
+              <span style={{ color: '#8aa2b2', fontSize: 11 }}>Kill Switch</span>
               <span
                 style={{
                   fontSize: 18,
                   fontWeight: 800,
-                  color: result.killSwitchActive ? '#f87171' : '#34d399',
+                  color: result.killSwitchActive ? '#8aa2b2' : '#6b9e75',
                 }}
               >
                 {result.killSwitchActive ? 'ACTIVE' : 'INACTIVE'}

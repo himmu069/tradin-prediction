@@ -3,6 +3,11 @@
 import { useState, useCallback, useMemo, useEffect, useRef } from "react";
 import { useSearchParams } from "next/navigation";
 import { useChainScope } from "@/utils/store";
+import { AnimatedNumber } from "@/components/motion-primitives/animated-number";
+import { Spotlight } from "@/components/motion-primitives/spotlight";
+import { SlidingNumber } from "@/components/motion-primitives/sliding-number";
+import { TextScramble } from "@/components/motion-primitives/text-scramble";
+import { Magnetic } from "@/components/motion-primitives/magnetic";
 import { isValidSolanaAddress, isValidEthereumAddress } from "@/utils/formatters";
 import {
   Search,
@@ -16,9 +21,6 @@ import {
   AlertCircle,
   Sparkles,
   Activity,
-  CheckCircle2,
-  XCircle,
-  MinusCircle,
   Filter,
   ShieldCheck,
   Zap,
@@ -31,17 +33,12 @@ import {
   ChevronRight,
   Download,
   ArrowUpDown,
-  ArrowUp,
-  ArrowDown,
   Layers,
 } from "lucide-react";
 import Link from "next/link";
 import { Sidebar } from "@/components/shared/Sidebar";
 import {
   PersonaTag,
-  TokenChange,
-  TokenPnlEntry,
-  AnalyzedTransaction,
   WalletProfileData,
   SortField,
   SortOrder,
@@ -70,42 +67,42 @@ function getPersonaBadge(persona: PersonaTag) {
         label: "Consistent Scalper",
         desc: "High win rate across frequent, low-variance trades. Exhibits high execution discipline.",
         icon: Zap,
-        badgeStyle: "bg-emerald-500/10 text-emerald-400 border border-emerald-500/30",
+        badgeStyle: "bg-[#6b9e75]/15 text-[#6b9e75] border border-[#6b9e75]/30",
       };
     case "Windfall Winner":
       return {
         label: "Windfall Winner",
         desc: "Profits are heavily concentrated in 1-2 jackpot outlier trades. High variance profile.",
         icon: Flame,
-        badgeStyle: "bg-amber-500/10 text-amber-400 border border-amber-500/30",
+        badgeStyle: "bg-[#8aa2b2]/20 text-[#101912] border border-[#8aa2b2]/40",
       };
     case "DEX Arbitrage / Bot":
       return {
         label: "DEX Arbitrage / Bot",
         desc: "Sub-second execution patterns with high transaction frequency and balanced flow.",
         icon: Bot,
-        badgeStyle: "bg-purple-500/10 text-purple-400 border border-purple-500/30",
+        badgeStyle: "bg-[#b2c8cd]/30 text-[#101912] border border-[#b2c8cd]",
       };
     case "Degen Trader":
       return {
         label: "Degen Trader",
         desc: "High transaction volume with sub-40% win rate. Driven by high-frequency speculation.",
         icon: TrendingDown,
-        badgeStyle: "bg-rose-500/10 text-rose-400 border border-rose-500/30",
+        badgeStyle: "bg-[#8aa2b2]/20 text-[#101912] border border-[#8aa2b2]/40",
       };
     case "Whale / Diamond Hands":
       return {
         label: "Whale / Diamond Hands",
         desc: "Significant capital balance with low trade frequency and extended holding times.",
         icon: Wallet,
-        badgeStyle: "bg-blue-500/10 text-blue-400 border border-blue-500/30",
+        badgeStyle: "bg-[#6b9e75]/15 text-[#6b9e75] border border-[#6b9e75]/30",
       };
     default:
       return {
         label: "Standard Wallet",
         desc: "Regular retail activity with standard win/loss distribution.",
         icon: Coins,
-        badgeStyle: "bg-slate-800 text-slate-300 border border-slate-700",
+        badgeStyle: "bg-[#f6f9f6] text-[#101912] border border-[#b2c8cd]",
       };
   }
 }
@@ -202,9 +199,7 @@ export function WalletProfiler({ chain, hideSidebar = false, onChainChange }: Wa
   } = useChainScope();
   const processedAddressRef = useRef<string | null>(null);
 
-  // Auto-Population & Execution from URL Query or Cross-Module Shared State
   useEffect(() => {
-    // 1. Read wallet from URL search params or shared state
     const queryAddress = searchParams?.get("address") || selectedWalletAddress;
 
     if (queryAddress && queryAddress.trim()) {
@@ -212,23 +207,19 @@ export function WalletProfiler({ chain, hideSidebar = false, onChainChange }: Wa
       const isSol = isValidSolanaAddress(trimmed);
       const isEth = isValidEthereumAddress(trimmed);
 
-      // If user provided a Solana address but chain is currently ethereum, switch chain
       if (isSol && !isSolana && onChainChange) {
         onChainChange("solana");
       } else if (isEth && isSolana && onChainChange) {
         onChainChange("ethereum");
       }
 
-      // 2. Populate input field
       setAddressInput(trimmed);
 
-      // 3. Automatically trigger the profiler analysis if address changed
       if (processedAddressRef.current !== trimmed) {
         processedAddressRef.current = trimmed;
         handleAnalyze(trimmed);
       }
 
-      // Clear shared state trigger so it doesn't re-trigger unnecessarily
       if (selectedWalletAddress) {
         setSelectedWalletAddress(null);
       }
@@ -236,7 +227,6 @@ export function WalletProfiler({ chain, hideSidebar = false, onChainChange }: Wa
         setAutoAnalyze(false);
       }
     } else if (processedAddressRef.current === null) {
-      // Default initial address on first load when no query or shared wallet is provided
       const defaultAddress = isSolana
         ? "DfXygSm4jCyNCybVYYK6DwvWqjKee8pbDmJGcLWNDXjh"
         : "0xE592427A0AEce92De3Edee1F18E0157C05861564";
@@ -364,62 +354,59 @@ export function WalletProfiler({ chain, hideSidebar = false, onChainChange }: Wa
   const PersonaIcon = personaInfo?.icon;
 
   return (
-    <div className="min-h-screen flex flex-col lg:flex-row bg-[#080D1A] text-slate-100 selection:bg-blue-600/30 selection:text-blue-200">
-      {/* ChainScope Sidebar Navigation (From Pic 1) */}
+    <div className="min-h-screen flex flex-col lg:flex-row bg-[#f6f9f6] text-[#101912] selection:bg-[#b2c8cd]/40 selection:text-[#101912]">
+      {/* ChainScope Navigation Sidebar */}
       {!hideSidebar && <Sidebar currentModule={chain} />}
 
       {/* Main Content Area */}
       <div className="flex-1 flex flex-col min-w-0">
         {/* Toast Notification */}
         {toastMessage && (
-          <div className="fixed bottom-6 right-6 z-50 flex items-center space-x-2.5 px-4 py-3 rounded-2xl bg-[#0F172A] border border-blue-500/40 text-blue-300 shadow-2xl backdrop-blur-xl text-xs font-semibold animate-in fade-in slide-in-from-bottom-3 duration-200">
-            <div className="w-5 h-5 rounded-full bg-blue-500/20 flex items-center justify-center shrink-0">
-              <Check className="w-3.5 h-3.5 text-blue-400" />
+          <div className="fixed bottom-6 right-6 z-50 flex items-center space-x-2.5 px-4 py-3 rounded-2xl bg-[#ffffff] border border-[#6b9e75] text-[#101912] shadow-xl text-xs font-semibold">
+            <div className="w-5 h-5 rounded-full bg-[#6b9e75]/15 flex items-center justify-center shrink-0">
+              <Check className="w-3.5 h-3.5 text-[#6b9e75]" />
             </div>
             <span>{toastMessage}</span>
           </div>
         )}
 
         {/* Top Header Breadcrumb & Status */}
-        <header className="border-b border-slate-800/80 bg-[#0A0F1D]/80 backdrop-blur-xl sticky top-0 z-30 px-4 sm:px-8 py-3.5 flex items-center justify-between gap-3">
+        <header className="border-b border-[#b2c8cd] bg-[#ffffff]/90 backdrop-blur-md sticky top-0 z-30 px-4 sm:px-8 py-3.5 flex items-center justify-between gap-3">
           {/* Left: breadcrumb */}
           <div className="flex items-center space-x-3 min-w-0">
-            <div
-              className={`p-2 rounded-xl flex items-center justify-center shrink-0 ${isSolana
-                ? "bg-purple-500/10 text-purple-400 border border-purple-500/30"
-                : "bg-blue-500/10 text-blue-400 border border-blue-500/30"
-                }`}
-            >
+            <div className="p-2 rounded-xl flex items-center justify-center shrink-0 bg-[#6b9e75]/15 text-[#6b9e75] border border-[#6b9e75]/30">
               {isSolana ? <Activity className="w-4 h-4" /> : <Layers className="w-4 h-4" />}
             </div>
             <div className="flex items-center space-x-2 text-xs sm:text-sm min-w-0">
-              <span className="text-slate-400 shrink-0">Modules</span>
-              <span className="text-slate-600 shrink-0">/</span>
-              <span className="font-bold text-white truncate">Wallet Performance</span>
+              <span className="text-[#8aa2b2] shrink-0">Modules</span>
+              <span className="text-[#b2c8cd] shrink-0">/</span>
+              <span className="font-bold text-[#101912] truncate">Wallet Performance Profiler</span>
             </div>
           </div>
 
           {/* Center: Solana / Ethereum chain switcher pills */}
-          <div className="flex items-center bg-slate-900/70 border border-slate-800 rounded-xl p-1 gap-1 shrink-0">
+          <div className="flex items-center bg-[#f6f9f6] border border-[#b2c8cd] rounded-xl p-1 gap-1 shrink-0">
             {onChainChange ? (
               <>
                 <button
                   type="button"
                   onClick={() => onChainChange("solana")}
-                  className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-all cursor-pointer ${isSolana
-                    ? "bg-blue-600 text-white shadow-sm"
-                    : "text-slate-400 hover:text-white hover:bg-slate-800"
-                    }`}
+                  className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-all cursor-pointer ${
+                    isSolana
+                      ? "bg-[#6b9e75] text-[#ffffff] shadow-xs"
+                      : "text-[#101912] hover:bg-[#b2c8cd]/20"
+                  }`}
                 >
                   Solana Mainnet
                 </button>
                 <button
                   type="button"
                   onClick={() => onChainChange("ethereum")}
-                  className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-all cursor-pointer ${!isSolana
-                    ? "bg-blue-600 text-white shadow-sm"
-                    : "text-slate-400 hover:text-white hover:bg-slate-800"
-                    }`}
+                  className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-all cursor-pointer ${
+                    !isSolana
+                      ? "bg-[#6b9e75] text-[#ffffff] shadow-xs"
+                      : "text-[#101912] hover:bg-[#b2c8cd]/20"
+                  }`}
                 >
                   Ethereum Mainnet
                 </button>
@@ -428,19 +415,21 @@ export function WalletProfiler({ chain, hideSidebar = false, onChainChange }: Wa
               <>
                 <Link
                   href="/solana"
-                  className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-all ${isSolana
-                    ? "bg-blue-600 text-white shadow-sm"
-                    : "text-slate-400 hover:text-white hover:bg-slate-800"
-                    }`}
+                  className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-all ${
+                    isSolana
+                      ? "bg-[#6b9e75] text-[#ffffff] shadow-xs"
+                      : "text-[#101912] hover:bg-[#b2c8cd]/20"
+                  }`}
                 >
                   Solana Mainnet
                 </Link>
                 <Link
                   href="/ethereum"
-                  className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-all ${!isSolana
-                    ? "bg-blue-600 text-white shadow-sm"
-                    : "text-slate-400 hover:text-white hover:bg-slate-800"
-                    }`}
+                  className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-all ${
+                    !isSolana
+                      ? "bg-[#6b9e75] text-[#ffffff] shadow-xs"
+                      : "text-[#101912] hover:bg-[#b2c8cd]/20"
+                  }`}
                 >
                   Ethereum Mainnet
                 </Link>
@@ -449,11 +438,8 @@ export function WalletProfiler({ chain, hideSidebar = false, onChainChange }: Wa
           </div>
 
           {/* Right: live status badge */}
-          <div className="hidden sm:flex items-center space-x-2 px-3 py-1 rounded-full text-xs font-medium border border-emerald-500/30 bg-emerald-950/40 text-emerald-300 shrink-0">
-            <span className="relative flex h-2 w-2">
-              <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
-              <span className="relative inline-flex rounded-full h-2 w-2 bg-emerald-500"></span>
-            </span>
+          <div className="hidden sm:flex items-center space-x-2 px-3 py-1 rounded-full text-xs font-medium border border-[#6b9e75]/30 bg-[#6b9e75]/10 text-[#6b9e75] shrink-0 font-mono">
+            <span className="w-2 h-2 rounded-full bg-[#6b9e75]" />
             <span>Mainnet JSON-RPC</span>
           </div>
         </header>
@@ -462,36 +448,25 @@ export function WalletProfiler({ chain, hideSidebar = false, onChainChange }: Wa
         <main className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-8">
           {/* Hero & Search Bar Section */}
           <section className="text-center max-w-3xl mx-auto space-y-4">
-            <div
-              className={`inline-flex items-center space-x-2 px-3.5 py-1 rounded-full text-xs font-medium border ${isSolana
-                ? "bg-purple-500/10 border-purple-500/20 text-purple-300"
-                : "bg-blue-500/10 border-blue-500/20 text-blue-300"
-                }`}
-            >
+            <div className="inline-flex items-center space-x-2 px-3.5 py-1 rounded-full text-xs font-medium border bg-[#6b9e75]/10 border-[#6b9e75]/30 text-[#6b9e75]">
               <Sparkles className="w-3.5 h-3.5" />
               <span>ChainScope {isSolana ? "Solana" : "Ethereum"} On-Chain Intelligence</span>
             </div>
 
-            <h1 className="text-3xl sm:text-4xl lg:text-5xl font-extrabold tracking-tight text-white">
-              {isSolana ? "Solana" : "Ethereum"} Wallet{" "}
-              <span
-                className={`bg-gradient-to-r bg-clip-text text-transparent ${isSolana ? "from-purple-400 via-indigo-300 to-cyan-400" : "from-blue-400 via-cyan-300 to-teal-400"
-                  }`}
-              >
-                Performance Profiler
-              </span>
+            <h1 className="text-3xl sm:text-4xl lg:text-5xl font-extrabold tracking-tight text-[#101912]">
+              {isSolana ? "Solana" : "Ethereum"} Wallet Performance Profiler
             </h1>
 
-            <p className="text-sm sm:text-base text-slate-400 font-normal leading-relaxed max-w-2xl mx-auto">
+            <p className="text-sm sm:text-base text-[#8aa2b2] font-normal leading-relaxed max-w-2xl mx-auto">
               Inspect any {isSolana ? "Solana" : "Ethereum"} wallet to evaluate realized {currencySymbol} PnL, win rates,
               consistency scoring, holding duration analysis, and automated persona behavior tags.
             </p>
 
             {/* Search Input Form */}
             <form id="wallet-search-form" onSubmit={handleSubmit} className="pt-2">
-              <div className="relative flex items-center bg-[#0F172A]/80 border border-slate-800 shadow-2xl rounded-2xl p-2 focus-within:border-blue-500/60 focus-within:ring-2 focus-within:ring-blue-500/20 transition-all duration-200">
-                <div className="pl-2 pointer-events-none text-slate-400">
-                  <Search className="w-5 h-5 text-slate-400" />
+              <div className="relative flex items-center bg-[#ffffff] border border-[#b2c8cd] shadow-xs rounded-2xl p-2 focus-within:border-[#6b9e75] transition-all">
+                <div className="pl-2 pointer-events-none text-[#8aa2b2]">
+                  <Search className="w-5 h-5 text-[#8aa2b2]" />
                 </div>
                 <input
                   id="wallet-address-input"
@@ -503,33 +478,32 @@ export function WalletProfiler({ chain, hideSidebar = false, onChainChange }: Wa
                   }
                   value={addressInput}
                   onChange={(e) => setAddressInput(e.target.value)}
-                  className="w-full bg-transparent px-3 py-2 text-sm sm:text-base placeholder-slate-500 text-white focus:outline-none font-mono"
+                  className="w-full bg-transparent px-3 py-2 text-sm sm:text-base placeholder-[#8aa2b2] text-[#101912] focus:outline-none font-mono"
                   disabled={loading}
                 />
-                <button
-                  id="analyze-btn"
-                  type="submit"
-                  disabled={loading || !addressInput.trim()}
-                  className={`inline-flex items-center justify-center space-x-2 px-5 py-2.5 rounded-xl text-white font-semibold text-sm transition-all duration-200 disabled:opacity-50 disabled:cursor-not-allowed shadow-md whitespace-nowrap active:scale-[0.98] ${isSolana
-                    ? "bg-gradient-to-r from-purple-600 to-indigo-600 hover:from-purple-500 hover:to-indigo-500 shadow-purple-600/30"
-                    : "bg-gradient-to-r from-blue-600 to-cyan-600 hover:from-blue-500 hover:to-cyan-500 shadow-blue-600/30"
-                    }`}
-                >
-                  {loading ? (
-                    <>
-                      <RefreshCw className="w-4 h-4 animate-spin text-white" />
-                      <span>Analyzing...</span>
-                    </>
-                  ) : (
-                    <span>Analyze {isSolana ? "Solana" : "Ethereum"}</span>
-                  )}
-                </button>
+                <Magnetic intensity={0.15}>
+                  <button
+                    id="analyze-btn"
+                    type="submit"
+                    disabled={loading || !addressInput.trim()}
+                    className="inline-flex items-center justify-center space-x-2 px-5 py-2.5 rounded-xl text-[#ffffff] font-semibold text-sm transition-all bg-[#6b9e75] hover:bg-[#6b9e75]/90 disabled:opacity-50 disabled:cursor-not-allowed shadow-xs whitespace-nowrap cursor-pointer"
+                  >
+                    {loading ? (
+                      <>
+                        <RefreshCw className="w-4 h-4 animate-spin text-[#ffffff]" />
+                        <span>Analyzing...</span>
+                      </>
+                    ) : (
+                      <span>Analyze {isSolana ? "Solana" : "Ethereum"}</span>
+                    )}
+                  </button>
+                </Magnetic>
               </div>
             </form>
 
             {/* Quick Select Sample Wallets */}
             <div className="pt-1 flex flex-wrap items-center justify-center gap-2 text-xs">
-              <span className="text-slate-400 font-medium mr-1">Quick Select:</span>
+              <span className="text-[#8aa2b2] font-medium mr-1">Quick Select:</span>
               {sampleWallets.map((sample) => (
                 <button
                   key={sample.address}
@@ -538,12 +512,12 @@ export function WalletProfiler({ chain, hideSidebar = false, onChainChange }: Wa
                     setAddressInput(sample.address);
                     handleAnalyze(sample.address);
                   }}
-                  className="bg-slate-900/60 hover:bg-slate-800 text-slate-300 border border-slate-800 rounded-lg px-3 py-1.5 text-xs font-mono transition-all shadow-xs flex items-center space-x-1.5 cursor-pointer"
+                  className="bg-[#ffffff] hover:bg-[#b2c8cd]/20 text-[#101912] border border-[#b2c8cd] rounded-lg px-3 py-1.5 text-xs font-mono transition-all shadow-xs flex items-center space-x-1.5 cursor-pointer"
                 >
-                  <span className={isSolana ? "text-purple-400 font-medium" : "text-blue-400 font-medium"}>
+                  <span className="text-[#6b9e75] font-medium">
                     {sample.label}
                   </span>
-                  <span className="text-slate-500 font-mono text-[11px]">
+                  <span className="text-[#8aa2b2] font-mono text-[11px]">
                     ({truncate(sample.address, 3, 3)})
                   </span>
                 </button>
@@ -553,52 +527,54 @@ export function WalletProfiler({ chain, hideSidebar = false, onChainChange }: Wa
 
           {/* Error Message */}
           {error && (
-            <div className="max-w-2xl mx-auto p-4 rounded-2xl bg-rose-500/10 border border-rose-500/30 text-rose-300 flex items-start space-x-3 text-sm animate-in fade-in duration-200">
-              <AlertCircle className="w-5 h-5 text-rose-400 shrink-0 mt-0.5" />
+            <div className="max-w-2xl mx-auto p-4 rounded-2xl bg-[#8aa2b2]/10 border border-[#8aa2b2]/30 text-[#101912] flex items-start space-x-3 text-sm">
+              <AlertCircle className="w-5 h-5 text-[#8aa2b2] shrink-0 mt-0.5" />
               <div>
-                <p className="font-semibold">Analysis Failed</p>
-                <p className="text-xs text-rose-400/90 mt-0.5">{error}</p>
+                <p className="font-semibold text-[#101912]">Analysis Notice</p>
+                <p className="text-xs text-[#8aa2b2] mt-0.5">{error}</p>
               </div>
             </div>
           )}
 
           {/* Skeleton Loading State */}
           {loading && (
-            <div className="space-y-6 animate-pulse">
-              <div className="h-20 rounded-2xl bg-slate-900/60 border border-slate-800" />
+            <div className="space-y-6">
+              <div className="h-20 rounded-2xl bg-[#ffffff] border border-[#b2c8cd]" />
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
                 {[...Array(4)].map((_, i) => (
-                  <div key={i} className="h-32 rounded-2xl bg-slate-900/60 border border-slate-800" />
+                  <div key={i} className="h-32 rounded-2xl bg-[#ffffff] border border-[#b2c8cd]" />
                 ))}
               </div>
-              <div className="h-96 rounded-2xl bg-slate-900/60 border border-slate-800" />
+              <div className="h-96 rounded-2xl bg-[#ffffff] border border-[#b2c8cd]" />
             </div>
           )}
 
           {/* Loaded Profile View */}
           {data && !loading && (
-            <div className="space-y-8 animate-in fade-in duration-300">
+            <div className="space-y-8">
               {/* Wallet Header Bar */}
-              <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 p-6 rounded-3xl bg-[#0F172A]/70 border border-slate-800 shadow-xl backdrop-blur-xl">
+              <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 p-6 rounded-3xl bg-[#ffffff] border border-[#b2c8cd] shadow-xs">
                 <div className="space-y-1">
-                  <div className="flex items-center space-x-2 text-xs text-slate-400 font-medium">
+                  <div className="flex items-center space-x-2 text-xs text-[#8aa2b2] font-medium">
                     <span>Analyzed {isSolana ? "Solana" : "Ethereum"} Wallet</span>
                     <span>•</span>
-                    <span className="text-slate-500">
+                    <span className="text-[#8aa2b2]">
                       {data.totalTransactions} transactions ingested
                     </span>
                   </div>
                   <div className="flex items-center space-x-3">
-                    <span className="font-mono text-lg sm:text-xl font-bold text-white tracking-tight break-all">
-                      {data.address}
+                    <span className="font-mono text-lg sm:text-xl font-bold text-[#101912] tracking-tight break-all">
+                      <TextScramble key={data.address} trigger={true} duration={0.8} speed={0.03} as="span">
+                        {data.address}
+                      </TextScramble>
                     </span>
                     <button
                       type="button"
                       onClick={() => handleCopy(data.address, true)}
-                      className="p-1.5 rounded-lg bg-slate-800/80 hover:bg-slate-700 text-slate-300 transition-colors"
+                      className="p-1.5 rounded-lg bg-[#f6f9f6] hover:bg-[#b2c8cd]/20 border border-[#b2c8cd] text-[#101912] transition-colors cursor-pointer"
                       title="Copy Address"
                     >
-                      {copiedAddress ? <Check className="w-4 h-4 text-emerald-400" /> : <Copy className="w-4 h-4" />}
+                      {copiedAddress ? <Check className="w-4 h-4 text-[#6b9e75]" /> : <Copy className="w-4 h-4" />}
                     </button>
                     <a
                       href={
@@ -608,7 +584,7 @@ export function WalletProfiler({ chain, hideSidebar = false, onChainChange }: Wa
                       }
                       target="_blank"
                       rel="noreferrer"
-                      className="p-1.5 rounded-lg bg-slate-800/80 hover:bg-slate-700 text-slate-300 transition-colors"
+                      className="p-1.5 rounded-lg bg-[#f6f9f6] hover:bg-[#b2c8cd]/20 border border-[#b2c8cd] text-[#101912] transition-colors"
                       title={`Open on ${explorerName}`}
                     >
                       <ExternalLink className="w-4 h-4" />
@@ -628,20 +604,22 @@ export function WalletProfiler({ chain, hideSidebar = false, onChainChange }: Wa
               </div>
 
               {/* Timeframe Filter Bar */}
-              <div className="flex flex-col sm:flex-row items-center justify-between gap-3 p-3 rounded-2xl bg-slate-900/40 border border-slate-800">
-                <div className="flex items-center space-x-2 text-xs font-semibold text-slate-400">
+              <div className="flex flex-col sm:flex-row items-center justify-between gap-3 p-3 rounded-2xl bg-[#ffffff] border border-[#b2c8cd]">
+                <div className="flex items-center space-x-2 text-xs font-semibold text-[#8aa2b2]">
                   <Filter className="w-3.5 h-3.5" />
                   <span>Timeframe Filter:</span>
                 </div>
                 <div className="flex flex-wrap gap-1.5">
                   {TIME_FRAME_OPTIONS.map((tf) => (
                     <button
+                      type="button"
                       key={tf.key}
                       onClick={() => setTimeFrame(tf.key)}
-                      className={`px-3 py-1 rounded-xl text-xs font-semibold transition-all cursor-pointer ${timeFrame === tf.key
-                        ? "bg-blue-600 text-white shadow-xs"
-                        : "text-slate-400 hover:text-white hover:bg-slate-800/60"
-                        }`}
+                      className={`px-3 py-1 rounded-xl text-xs font-semibold transition-all cursor-pointer ${
+                        timeFrame === tf.key
+                          ? "bg-[#6b9e75] text-[#ffffff] shadow-xs"
+                          : "text-[#101912] hover:bg-[#b2c8cd]/20"
+                      }`}
                     >
                       {tf.label}
                     </button>
@@ -652,119 +630,133 @@ export function WalletProfiler({ chain, hideSidebar = false, onChainChange }: Wa
               {/* Key Metrics Cards */}
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
                 {/* Metric 1: Realized PnL */}
-                <div className="p-5 rounded-2xl bg-[#0F172A]/70 border border-slate-800 space-y-2 shadow-lg">
-                  <div className="flex items-center justify-between text-xs text-slate-400 font-medium">
+                <div className="p-5 rounded-2xl bg-[#ffffff] border border-[#b2c8cd] space-y-2 shadow-xs relative overflow-hidden">
+                  <Spotlight className="from-[#6b9e75]/15 via-[#b2c8cd]/10 to-transparent" size={240} />
+                  <div className="flex items-center justify-between text-xs text-[#8aa2b2] font-medium">
                     <span>Realized Net PnL</span>
                     {filteredStats.totalRealized >= 0 ? (
-                      <TrendingUp className="w-4 h-4 text-emerald-400" />
+                      <TrendingUp className="w-4 h-4 text-[#6b9e75]" />
                     ) : (
-                      <TrendingDown className="w-4 h-4 text-rose-400" />
+                      <TrendingDown className="w-4 h-4 text-[#8aa2b2]" />
                     )}
                   </div>
                   <div
-                    className={`text-2xl sm:text-3xl font-extrabold font-mono tracking-tight ${filteredStats.totalRealized >= 0 ? "text-emerald-400" : "text-rose-400"
-                      }`}
+                    className={`text-2xl sm:text-3xl font-extrabold font-mono tracking-tight flex items-center ${
+                      filteredStats.totalRealized >= 0 ? "text-[#6b9e75]" : "text-[#8aa2b2]"
+                    }`}
                   >
-                    {formatCrypto(filteredStats.totalRealized, currencySymbol)}
+                    <span>{filteredStats.totalRealized >= 0 ? "+" : "-"}{currencySymbol}</span>
+                    <AnimatedNumber value={Math.abs(Math.round(filteredStats.totalRealized))} />
                   </div>
-                  <div className="text-[11px] text-slate-400">
+                  <div className="text-[11px] text-[#8aa2b2]">
                     Calculated over {filteredStats.txs.length} transactions
                   </div>
                 </div>
 
                 {/* Metric 2: Win Rate */}
-                <div className="p-5 rounded-2xl bg-[#0F172A]/70 border border-slate-800 space-y-2 shadow-lg">
-                  <div className="flex items-center justify-between text-xs text-slate-400 font-medium">
+                <div className="p-5 rounded-2xl bg-[#ffffff] border border-[#b2c8cd] space-y-2 shadow-xs relative overflow-hidden">
+                  <Spotlight className="from-[#6b9e75]/15 via-[#b2c8cd]/10 to-transparent" size={240} />
+                  <div className="flex items-center justify-between text-xs text-[#8aa2b2] font-medium">
                     <span>Win Rate</span>
-                    <Gauge className="w-4 h-4 text-blue-400" />
+                    <Gauge className="w-4 h-4 text-[#6b9e75]" />
                   </div>
-                  <div className="text-2xl sm:text-3xl font-extrabold font-mono tracking-tight text-white">
-                    {filteredStats.winRate.toFixed(1)}%
+                  <div className="text-2xl sm:text-3xl font-extrabold font-mono tracking-tight text-[#101912] flex items-center">
+                    <SlidingNumber value={Math.round(filteredStats.winRate)} />
+                    <span>%</span>
                   </div>
-                  <div className="text-[11px] text-slate-400 flex items-center space-x-1.5">
-                    <span className="text-emerald-400">{filteredStats.winsCount} Wins</span>
+                  <div className="text-[11px] text-[#8aa2b2] flex items-center space-x-1.5">
+                    <span className="text-[#6b9e75]">{filteredStats.winsCount} Wins</span>
                     <span>/</span>
-                    <span className="text-rose-400">{filteredStats.lossesCount} Losses</span>
+                    <span className="text-[#8aa2b2]">{filteredStats.lossesCount} Losses</span>
                   </div>
                 </div>
 
                 {/* Metric 3: Consistency Score */}
-                <div className="p-5 rounded-2xl bg-[#0F172A]/70 border border-slate-800 space-y-2 shadow-lg">
-                  <div className="flex items-center justify-between text-xs text-slate-400 font-medium">
+                <div className="p-5 rounded-2xl bg-[#ffffff] border border-[#b2c8cd] space-y-2 shadow-xs relative overflow-hidden">
+                  <Spotlight className="from-[#6b9e75]/15 via-[#b2c8cd]/10 to-transparent" size={240} />
+                  <div className="flex items-center justify-between text-xs text-[#8aa2b2] font-medium">
                     <span>Consistency Score</span>
                     <button
+                      type="button"
                       onClick={() => setShowModal(true)}
-                      className="text-blue-400 hover:text-blue-300 text-xs font-semibold cursor-pointer underline flex items-center gap-1"
+                      className="text-[#6b9e75] hover:underline text-xs font-semibold cursor-pointer flex items-center gap-1"
                     >
                       <ShieldCheck className="w-3.5 h-3.5" />
                       <span>Info</span>
                     </button>
                   </div>
-                  <div className="text-2xl sm:text-3xl font-extrabold font-mono tracking-tight text-white">
-                    {data.consistencyScore}
-                    <span className="text-sm text-slate-400 font-normal">/100</span>
+                  <div className="text-2xl sm:text-3xl font-extrabold font-mono tracking-tight text-[#101912] flex items-baseline">
+                    <SlidingNumber value={data.consistencyScore} />
+                    <span className="text-sm text-[#8aa2b2] font-normal">/100</span>
                   </div>
-                  <div className="text-[11px] text-slate-400">
+                  <div className="text-[11px] text-[#8aa2b2]">
                     Execution discipline index
                   </div>
                 </div>
 
                 {/* Metric 4: Trade Frequency & Duration */}
-                <div className="p-5 rounded-2xl bg-[#0F172A]/70 border border-slate-800 space-y-2 shadow-lg">
-                  <div className="flex items-center justify-between text-xs text-slate-400 font-medium">
+                <div className="p-5 rounded-2xl bg-[#ffffff] border border-[#b2c8cd] space-y-2 shadow-xs relative overflow-hidden">
+                  <Spotlight className="from-[#6b9e75]/15 via-[#b2c8cd]/10 to-transparent" size={240} />
+                  <div className="flex items-center justify-between text-xs text-[#8aa2b2] font-medium">
                     <span>Trade Velocity</span>
-                    <Timer className="w-4 h-4 text-purple-400" />
+                    <Timer className="w-4 h-4 text-[#8aa2b2]" />
                   </div>
-                  <div className="text-2xl sm:text-3xl font-extrabold font-mono tracking-tight text-white">
+                  <div className="text-2xl sm:text-3xl font-extrabold font-mono tracking-tight text-[#101912]">
                     {data.tradeFrequencyPerDay}
-                    <span className="text-xs text-slate-400 font-normal ml-1">tx/day</span>
+                    <span className="text-xs text-[#8aa2b2] font-normal ml-1">tx/day</span>
                   </div>
-                  <div className="text-[11px] text-slate-400">
+                  <div className="text-[11px] text-[#8aa2b2]">
                     Avg Holding: {data.avgHoldingDurationHours}h
                   </div>
                 </div>
               </div>
 
               {/* Transactions Table Section */}
-              <div className="rounded-3xl bg-[#0F172A]/70 border border-slate-800 shadow-xl overflow-hidden space-y-4 p-6">
-                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-slate-800">
+              <div className="rounded-3xl bg-[#ffffff] border border-[#b2c8cd] shadow-xs space-y-4 p-6">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-[#b2c8cd]">
                   <div className="space-y-1">
-                    <h2 className="font-bold text-lg text-white">Recent Verified Transactions</h2>
-                    <p className="text-xs text-slate-400">
+                    <h2 className="font-bold text-lg text-[#101912]">Recent Verified Transactions</h2>
+                    <p className="text-xs text-[#8aa2b2]">
                       Parsed on-chain balance deltas directly via Alchemy JSON-RPC
                     </p>
                   </div>
 
                   <div className="flex items-center space-x-2">
                     {/* Filter buttons */}
-                    <div className="flex items-center bg-slate-900 p-1 rounded-xl border border-slate-800 text-xs">
+                    <div className="flex items-center bg-[#f6f9f6] p-1 rounded-xl border border-[#b2c8cd] text-xs">
                       <button
+                        type="button"
                         onClick={() => {
                           setFilterType("all");
                           setCurrentPage(1);
                         }}
-                        className={`px-2.5 py-1 rounded-lg font-semibold transition-all cursor-pointer ${filterType === "all" ? "bg-blue-600 text-white" : "text-slate-400 hover:text-white"
-                          }`}
+                        className={`px-2.5 py-1 rounded-lg font-semibold transition-all cursor-pointer ${
+                          filterType === "all" ? "bg-[#6b9e75] text-[#ffffff]" : "text-[#101912] hover:bg-[#b2c8cd]/20"
+                        }`}
                       >
                         All
                       </button>
                       <button
+                        type="button"
                         onClick={() => {
                           setFilterType("wins");
                           setCurrentPage(1);
                         }}
-                        className={`px-2.5 py-1 rounded-lg font-semibold transition-all cursor-pointer ${filterType === "wins" ? "bg-emerald-600 text-white" : "text-slate-400 hover:text-white"
-                          }`}
+                        className={`px-2.5 py-1 rounded-lg font-semibold transition-all cursor-pointer ${
+                          filterType === "wins" ? "bg-[#6b9e75] text-[#ffffff]" : "text-[#101912] hover:bg-[#b2c8cd]/20"
+                        }`}
                       >
                         Wins
                       </button>
                       <button
+                        type="button"
                         onClick={() => {
                           setFilterType("losses");
                           setCurrentPage(1);
                         }}
-                        className={`px-2.5 py-1 rounded-lg font-semibold transition-all cursor-pointer ${filterType === "losses" ? "bg-rose-600 text-white" : "text-slate-400 hover:text-white"
-                          }`}
+                        className={`px-2.5 py-1 rounded-lg font-semibold transition-all cursor-pointer ${
+                          filterType === "losses" ? "bg-[#8aa2b2] text-[#ffffff]" : "text-[#101912] hover:bg-[#b2c8cd]/20"
+                        }`}
                       >
                         Losses
                       </button>
@@ -772,8 +764,9 @@ export function WalletProfiler({ chain, hideSidebar = false, onChainChange }: Wa
 
                     {/* Export CSV button */}
                     <button
+                      type="button"
                       onClick={exportCsv}
-                      className="px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-semibold flex items-center space-x-1.5 transition-colors cursor-pointer"
+                      className="px-3 py-1.5 rounded-xl bg-[#f6f9f6] hover:bg-[#b2c8cd]/20 border border-[#b2c8cd] text-[#101912] text-xs font-semibold flex items-center space-x-1.5 transition-colors cursor-pointer"
                     >
                       <Download className="w-3.5 h-3.5" />
                       <span>CSV</span>
@@ -785,10 +778,10 @@ export function WalletProfiler({ chain, hideSidebar = false, onChainChange }: Wa
                 <div className="overflow-x-auto">
                   <table className="w-full text-left text-xs">
                     <thead>
-                      <tr className="border-b border-slate-800/80 text-slate-400 font-semibold uppercase tracking-wider text-[11px]">
+                      <tr className="border-b border-[#b2c8cd] text-[#8aa2b2] font-semibold uppercase tracking-wider text-[11px]">
                         <th className="py-3 px-3">Transaction / Hash</th>
                         <th
-                          className="py-3 px-3 cursor-pointer hover:text-white"
+                          className="py-3 px-3 cursor-pointer hover:text-[#101912]"
                           onClick={() => handleSortToggle("date")}
                         >
                           <div className="flex items-center space-x-1">
@@ -798,7 +791,7 @@ export function WalletProfiler({ chain, hideSidebar = false, onChainChange }: Wa
                         </th>
                         <th className="py-3 px-3">Status</th>
                         <th
-                          className="py-3 px-3 text-right cursor-pointer hover:text-white"
+                          className="py-3 px-3 text-right cursor-pointer hover:text-[#101912]"
                           onClick={() => handleSortToggle("delta")}
                         >
                           <div className="flex items-center justify-end space-x-1">
@@ -807,7 +800,7 @@ export function WalletProfiler({ chain, hideSidebar = false, onChainChange }: Wa
                           </div>
                         </th>
                         <th
-                          className="py-3 px-3 text-right cursor-pointer hover:text-white"
+                          className="py-3 px-3 text-right cursor-pointer hover:text-[#101912]"
                           onClick={() => handleSortToggle("fee")}
                         >
                           <div className="flex items-center justify-end space-x-1">
@@ -818,23 +811,24 @@ export function WalletProfiler({ chain, hideSidebar = false, onChainChange }: Wa
                         <th className="py-3 px-3 text-right">Explorer</th>
                       </tr>
                     </thead>
-                    <tbody className="divide-y divide-slate-800/60 font-mono">
+                    <tbody className="divide-y divide-[#b2c8cd]/40 font-mono">
                       {paginatedTransactions.map((tx, idx) => (
                         <tr
                           key={`${tx.signature}-${tx.slot ?? "tx"}-${idx}`}
-                          className="hover:bg-slate-800/40 transition-colors"
+                          className="hover:bg-[#f6f9f6] transition-colors"
                         >
                           <td className="py-3.5 px-3">
                             <div className="flex items-center space-x-2">
-                              <span className="font-semibold text-white">
+                              <span className="font-semibold text-[#101912]">
                                 {truncate(tx.signature, 6, 6)}
                               </span>
                               <button
+                                type="button"
                                 onClick={() => handleCopy(tx.signature)}
-                                className="text-slate-500 hover:text-slate-300 transition-colors"
+                                className="text-[#8aa2b2] hover:text-[#101912] transition-colors cursor-pointer"
                               >
                                 {copiedSig === tx.signature ? (
-                                  <Check className="w-3.5 h-3.5 text-emerald-400" />
+                                  <Check className="w-3.5 h-3.5 text-[#6b9e75]" />
                                 ) : (
                                   <Copy className="w-3.5 h-3.5" />
                                 )}
@@ -842,10 +836,10 @@ export function WalletProfiler({ chain, hideSidebar = false, onChainChange }: Wa
                             </div>
                             {tx.tokenChanges && tx.tokenChanges.length > 0 && (
                               <div className="flex flex-wrap gap-1 mt-1 font-sans">
-                                {tx.tokenChanges.map((tc, idx) => (
+                                {tx.tokenChanges.map((tc, idx2) => (
                                   <span
-                                    key={idx}
-                                    className="px-1.5 py-0.5 rounded-md bg-slate-800 text-[10px] text-slate-300 font-mono"
+                                    key={idx2}
+                                    className="px-1.5 py-0.5 rounded-md bg-[#f6f9f6] border border-[#b2c8cd] text-[10px] text-[#101912] font-mono"
                                   >
                                     {tc.delta > 0 ? "+" : ""}
                                     {formatTokenAmount(tc.delta)} {tc.symbol}
@@ -854,32 +848,34 @@ export function WalletProfiler({ chain, hideSidebar = false, onChainChange }: Wa
                               </div>
                             )}
                           </td>
-                          <td className="py-3.5 px-3 font-sans text-slate-400" suppressHydrationWarning>
+                          <td className="py-3.5 px-3 font-sans text-[#8aa2b2]" suppressHydrationWarning>
                             {formatRelativeTime(tx.timestamp, tx.blockTime, clientNowMs)}
                           </td>
                           <td className="py-3.5 px-3">
                             <span
-                              className={`px-2 py-0.5 rounded-full text-[10px] font-semibold font-sans ${tx.status === "success"
-                                ? "bg-emerald-500/10 text-emerald-400 border border-emerald-500/30"
-                                : "bg-rose-500/10 text-rose-400 border border-rose-500/30"
-                                }`}
+                              className={`px-2 py-0.5 rounded-full text-[10px] font-semibold font-sans ${
+                                tx.status === "success"
+                                  ? "bg-[#6b9e75]/15 text-[#6b9e75] border border-[#6b9e75]/30"
+                                  : "bg-[#8aa2b2]/20 text-[#101912] border border-[#8aa2b2]/40"
+                              }`}
                             >
                               {tx.status}
                             </span>
                           </td>
                           <td className="py-3.5 px-3 text-right">
                             <span
-                              className={`font-bold ${tx.solChange > 0
-                                ? "text-emerald-400"
-                                : tx.solChange < 0
-                                  ? "text-rose-400"
-                                  : "text-slate-400"
-                                }`}
+                              className={`font-bold ${
+                                tx.solChange > 0
+                                  ? "text-[#6b9e75]"
+                                  : tx.solChange < 0
+                                  ? "text-[#8aa2b2]"
+                                  : "text-[#101912]"
+                              }`}
                             >
                               {formatCrypto(tx.solChange, currencySymbol)}
                             </span>
                           </td>
-                          <td className="py-3.5 px-3 text-right text-slate-400">
+                          <td className="py-3.5 px-3 text-right text-[#8aa2b2]">
                             {tx.feeSol.toFixed(5)}
                           </td>
                           <td className="py-3.5 px-3 text-right">
@@ -891,7 +887,7 @@ export function WalletProfiler({ chain, hideSidebar = false, onChainChange }: Wa
                               }
                               target="_blank"
                               rel="noreferrer"
-                              className="inline-flex items-center text-blue-400 hover:text-blue-300"
+                              className="inline-flex items-center text-[#6b9e75] hover:underline"
                             >
                               <ExternalLink className="w-3.5 h-3.5" />
                             </a>
@@ -903,22 +899,24 @@ export function WalletProfiler({ chain, hideSidebar = false, onChainChange }: Wa
                 </div>
 
                 {/* Pagination */}
-                <div className="flex items-center justify-between pt-3 border-t border-slate-800 text-xs text-slate-400">
+                <div className="flex items-center justify-between pt-3 border-t border-[#b2c8cd] text-xs text-[#8aa2b2]">
                   <div>
                     Page {currentPage} of {totalPages} ({displayedTransactions.length} items)
                   </div>
                   <div className="flex space-x-2">
                     <button
+                      type="button"
                       disabled={currentPage <= 1}
                       onClick={() => setCurrentPage(currentPage - 1)}
-                      className="px-3 py-1.5 rounded-lg bg-slate-800 text-slate-300 disabled:opacity-40 disabled:cursor-not-allowed hover:bg-slate-700 transition-colors"
+                      className="px-3 py-1.5 rounded-lg bg-[#f6f9f6] border border-[#b2c8cd] text-[#101912] disabled:opacity-40 disabled:cursor-not-allowed hover:bg-[#b2c8cd]/20 transition-colors"
                     >
                       <ChevronLeft className="w-4 h-4" />
                     </button>
                     <button
+                      type="button"
                       disabled={currentPage >= totalPages}
                       onClick={() => setCurrentPage(currentPage + 1)}
-                      className="px-3 py-1.5 rounded-lg bg-slate-800 text-slate-300 disabled:opacity-40 disabled:cursor-not-allowed hover:bg-slate-700 transition-colors"
+                      className="px-3 py-1.5 rounded-lg bg-[#f6f9f6] border border-[#b2c8cd] text-[#101912] disabled:opacity-40 disabled:cursor-not-allowed hover:bg-[#b2c8cd]/20 transition-colors"
                     >
                       <ChevronRight className="w-4 h-4" />
                     </button>
@@ -928,27 +926,27 @@ export function WalletProfiler({ chain, hideSidebar = false, onChainChange }: Wa
             </div>
           )}
 
-          {/* ── Token Asset Volume Leaderboard ── */}
+          {/* Token Asset Volume Leaderboard */}
           <TokenVolumeLeaderboard />
 
-          {/* Institutional Feature Highlights (Landing info cards) */}
+          {/* Institutional Feature Highlights */}
           <div className="grid grid-cols-1 md:grid-cols-3 gap-6 pt-4">
-            <div className="bg-[#0F172A]/70 border border-slate-800 rounded-2xl p-6 shadow-lg space-y-3">
-              <div className="w-10 h-10 rounded-xl bg-purple-500/10 text-purple-400 flex items-center justify-center border border-purple-500/20">
+            <div className="bg-[#ffffff] border border-[#b2c8cd] rounded-2xl p-6 shadow-xs space-y-3">
+              <div className="w-10 h-10 rounded-xl bg-[#6b9e75]/15 text-[#6b9e75] flex items-center justify-center border border-[#6b9e75]/30">
                 <Zap className="w-5 h-5" />
               </div>
-              <h3 className="font-bold text-white text-base">Real-Time Ingestion</h3>
-              <p className="text-xs text-slate-400 leading-relaxed">
+              <h3 className="font-bold text-[#101912] text-base">Real-Time Ingestion</h3>
+              <p className="text-xs text-[#8aa2b2] leading-relaxed">
                 Direct RPC connection to Alchemy {isSolana ? "Solana" : "Ethereum"} Mainnet nodes for sub-second balance delta computation.
               </p>
             </div>
 
-            <div className="bg-[#0F172A]/70 border border-slate-800 rounded-2xl p-6 shadow-lg space-y-3">
-              <div className="w-10 h-10 rounded-xl bg-blue-500/10 text-blue-400 flex items-center justify-center border border-blue-500/20">
+            <div className="bg-[#ffffff] border border-[#b2c8cd] rounded-2xl p-6 shadow-xs space-y-3">
+              <div className="w-10 h-10 rounded-xl bg-[#6b9e75]/15 text-[#6b9e75] flex items-center justify-center border border-[#6b9e75]/30">
                 <ShieldCheck className="w-5 h-5" />
               </div>
-              <h3 className="font-bold text-white text-base">Consistency Scoring</h3>
-              <p className="text-xs text-slate-400 leading-relaxed">
+              <h3 className="font-bold text-[#101912] text-base">Consistency Scoring</h3>
+              <p className="text-xs text-[#8aa2b2] leading-relaxed">
                 0-100 execution discipline metric differentiating repeatable edge from high-variance lottery wins.
               </p>
             </div>
@@ -957,47 +955,48 @@ export function WalletProfiler({ chain, hideSidebar = false, onChainChange }: Wa
               href={explorerUrl}
               target="_blank"
               rel="noreferrer"
-              className="block bg-[#0F172A]/70 border border-slate-800 rounded-2xl p-6 shadow-lg hover:border-emerald-500/40 transition-all space-y-3 cursor-pointer group"
+              className="block bg-[#ffffff] border border-[#b2c8cd] rounded-2xl p-6 shadow-xs hover:border-[#6b9e75] transition-all space-y-3 cursor-pointer group"
             >
-              <div className="w-10 h-10 rounded-xl bg-emerald-500/10 text-emerald-400 flex items-center justify-center border border-emerald-500/20 group-hover:scale-105 transition-transform">
+              <div className="w-10 h-10 rounded-xl bg-[#6b9e75]/15 text-[#6b9e75] flex items-center justify-center border border-[#6b9e75]/30">
                 <ExternalLink className="w-5 h-5" />
               </div>
-              <h3 className="font-bold text-white text-base group-hover:text-emerald-400 transition-colors">
+              <h3 className="font-bold text-[#101912] text-base group-hover:text-[#6b9e75] transition-colors">
                 {explorerName} On-Chain Proof
               </h3>
-              <p className="text-xs text-slate-400 leading-relaxed">
+              <p className="text-xs text-[#8aa2b2] leading-relaxed">
                 One-click deep links to {explorerName} for every signature and address, enabling instant verification.
               </p>
-              <span className="text-[11px] text-emerald-400 font-semibold inline-flex items-center gap-1 pt-1">
-                Open {explorerName} Explorer ↗
+              <span className="text-[11px] text-[#6b9e75] font-semibold inline-flex items-center gap-1 pt-1">
+                Open {explorerName} Explorer &nearr;
               </span>
             </a>
           </div>
 
           {/* Consistency Explainer Modal */}
           {showModal && (
-            <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 backdrop-blur-xs p-4 animate-in fade-in duration-200">
-              <div className="bg-[#0F172A] border border-slate-800 rounded-3xl max-w-lg w-full p-6 shadow-2xl space-y-4">
-                <div className="flex items-center justify-between border-b border-slate-800 pb-3">
+            <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#101912]/50 backdrop-blur-xs p-4">
+              <div className="bg-[#ffffff] border border-[#b2c8cd] rounded-3xl max-w-lg w-full p-6 shadow-xl space-y-4">
+                <div className="flex items-center justify-between border-b border-[#b2c8cd] pb-3">
                   <div className="flex items-center space-x-2">
-                    <ShieldCheck className="w-5 h-5 text-blue-400" />
-                    <h3 className="font-bold text-white text-base">Consistency & Persona Scoring</h3>
+                    <ShieldCheck className="w-5 h-5 text-[#6b9e75]" />
+                    <h3 className="font-bold text-[#101912] text-base">Consistency &amp; Persona Scoring</h3>
                   </div>
                   <button
+                    type="button"
                     onClick={() => setShowModal(false)}
-                    className="text-slate-400 hover:text-white text-lg font-bold p-1 rounded-lg"
+                    className="text-[#8aa2b2] hover:text-[#101912] text-lg font-bold p-1 rounded-lg cursor-pointer"
                   >
-                    ×
+                    &times;
                   </button>
                 </div>
 
-                <div className="text-xs text-slate-300 space-y-3 leading-relaxed">
-                  <p>
+                <div className="text-xs text-[#101912] space-y-3 leading-relaxed">
+                  <p className="text-[#8aa2b2]">
                     The <strong>Consistency Score (0-100)</strong> evaluates execution discipline using transaction frequency, win rate variance, and holding duration.
                   </p>
-                  <div className="bg-slate-900/80 p-3 rounded-xl border border-slate-800 space-y-1.5 text-slate-300">
-                    <div className="font-semibold text-white">Persona Categories:</div>
-                    <div>• <strong>Consistent Scalper:</strong> Win rate ≥ 65% across 15+ trades</div>
+                  <div className="bg-[#f6f9f6] p-3 rounded-xl border border-[#b2c8cd] space-y-1.5 text-[#101912]">
+                    <div className="font-semibold text-[#101912]">Persona Categories:</div>
+                    <div>• <strong>Consistent Scalper:</strong> Win rate &ge; 65% across 15+ trades</div>
                     <div>• <strong>Windfall Winner:</strong> &gt;60% of profits come from 1-2 jackpot outlier trades</div>
                     <div>• <strong>DEX Arbitrage / Bot:</strong> High frequency (&gt;50/day) sub-second execution</div>
                     <div>• <strong>Degen Trader:</strong> High turnover with sub-40% win rates</div>
@@ -1006,8 +1005,9 @@ export function WalletProfiler({ chain, hideSidebar = false, onChainChange }: Wa
 
                 <div className="pt-2 flex justify-end">
                   <button
+                    type="button"
                     onClick={() => setShowModal(false)}
-                    className="px-4 py-2 bg-blue-600 text-white rounded-xl text-xs font-semibold hover:bg-blue-500 transition-colors"
+                    className="px-4 py-2 bg-[#6b9e75] text-[#ffffff] rounded-xl text-xs font-semibold hover:bg-[#6b9e75]/90 transition-colors cursor-pointer"
                   >
                     Close Explainer
                   </button>
@@ -1018,9 +1018,9 @@ export function WalletProfiler({ chain, hideSidebar = false, onChainChange }: Wa
         </main>
 
         {/* Footer */}
-        <footer className="border-t border-slate-800/80 bg-[#0A0F1D] py-6 text-center text-xs text-slate-400">
+        <footer className="border-t border-[#b2c8cd] bg-[#ffffff] py-6 text-center text-xs text-[#8aa2b2]">
           <div className="max-w-7xl mx-auto px-4 flex flex-col sm:flex-row items-center justify-between gap-2">
-            <span>ChainScope • Intelligent Blockchain Trading and Wallet Analytics Platform</span>
+            <span>ChainScope OS • Intelligent Blockchain Trading and Wallet Analytics Platform</span>
             <span>Powered by Alchemy Mainnet JSON-RPC</span>
           </div>
         </footer>
@@ -1028,3 +1028,5 @@ export function WalletProfiler({ chain, hideSidebar = false, onChainChange }: Wa
     </div>
   );
 }
+
+export default WalletProfiler;

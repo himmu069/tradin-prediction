@@ -65,10 +65,10 @@ export function ChaosLabSection({ apiUrl }: ChaosLabSectionProps): React.JSX.Ele
         <Btn onClick={resetAll} label="Reset Breaker & Cache" variant="secondary" />
       </div>
 
-      {resetMsg && <p style={{ color: '#34d399', fontSize: 13, marginTop: 8 }}>{resetMsg}</p>}
+      {resetMsg && <p style={{ color: '#6b9e75', fontSize: 13, marginTop: 8 }}>{resetMsg}</p>}
       {scenarioAttempts && (
-        <div style={{ marginTop: 12, background: '#0a0614', borderRadius: 8, padding: 10 }}>
-          <div style={{ fontSize: 12, fontWeight: 700, color: '#c084fc', marginBottom: 6 }}>
+        <div style={{ marginTop: 12, background: '#f6f9f6', border: '1px solid #b2c8cd', borderRadius: 8, padding: 10 }}>
+          <div style={{ fontSize: 12, fontWeight: 700, color: '#101912', marginBottom: 6 }}>
             {scenarioLabel} Execution Trace:
           </div>
           {scenarioAttempts.map((a, i) => {
@@ -79,7 +79,7 @@ export function ChaosLabSection({ apiUrl }: ChaosLabSectionProps): React.JSX.Ele
                 style={{
                   fontSize: 12,
                   fontFamily: 'monospace',
-                  color: a.status === 200 ? '#34d399' : '#f87171',
+                  color: a.status === 200 ? '#6b9e75' : '#8aa2b2',
                   marginBottom: 4,
                 }}
               >

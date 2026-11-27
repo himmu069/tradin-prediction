@@ -11,6 +11,15 @@ import {
   Activity,
   Layers,
 } from "lucide-react";
+import {
+  MorphingDialog,
+  MorphingDialogTrigger,
+  MorphingDialogContainer,
+  MorphingDialogContent,
+  MorphingDialogClose,
+  MorphingDialogTitle,
+  MorphingDialogSubtitle,
+} from "@/components/motion-primitives/morphing-dialog";
 
 // ─── Data ────────────────────────────────────────────────────────────────────
 
@@ -21,8 +30,8 @@ interface AssetRow {
   count: number;
   totalAmount: number;
   share: number;
-  color: string; // chart accent colour per asset
-  history: { label: string; volume: number }[]; // 7-point historical series
+  color: string;
+  history: { label: string; volume: number }[];
 }
 
 const ASSETS: AssetRow[] = [
@@ -33,7 +42,7 @@ const ASSETS: AssetRow[] = [
     count: 4,
     totalAmount: 960_000,
     share: 41.8,
-    color: "#6366F1",
+    color: "#6b9e75",
     history: [
       { label: "Mon", volume: 110_000 },
       { label: "Tue", volume: 145_000 },
@@ -51,7 +60,7 @@ const ASSETS: AssetRow[] = [
     count: 9,
     totalAmount: 780_000,
     share: 33.9,
-    color: "#2563EB",
+    color: "#8aa2b2",
     history: [
       { label: "Mon", volume: 90_000 },
       { label: "Tue", volume: 130_000 },
@@ -69,7 +78,7 @@ const ASSETS: AssetRow[] = [
     count: 4,
     totalAmount: 325_276,
     share: 14.2,
-    color: "#10B981",
+    color: "#6b9e75",
     history: [
       { label: "Mon", volume: 40_000 },
       { label: "Tue", volume: 55_000 },
@@ -87,7 +96,7 @@ const ASSETS: AssetRow[] = [
     count: 2,
     totalAmount: 268_000,
     share: 9.1,
-    color: "#0EA5E9",
+    color: "#8aa2b2",
     history: [
       { label: "Mon", volume: 30_000 },
       { label: "Tue", volume: 48_000 },
@@ -100,12 +109,12 @@ const ASSETS: AssetRow[] = [
   },
   {
     rank: 5,
-    symbol: "USD",
-    name: "US Dollar",
+    symbol: "SOL",
+    name: "Solana",
     count: 1,
     totalAmount: 25_000,
     share: 1.1,
-    color: "#F59E0B",
+    color: "#b2c8cd",
     history: [
       { label: "Mon", volume: 5_000 },
       { label: "Tue", volume: 8_000 },
@@ -123,7 +132,7 @@ const ASSETS: AssetRow[] = [
     count: 6,
     totalAmount: 1,
     share: 0.0,
-    color: "#EC4899",
+    color: "#8aa2b2",
     history: [
       { label: "Mon", volume: 0 },
       { label: "Tue", volume: 1 },
@@ -141,7 +150,7 @@ const ASSETS: AssetRow[] = [
     count: 7,
     totalAmount: 0,
     share: 0.0,
-    color: "#A78BFA",
+    color: "#b2c8cd",
     history: [
       { label: "Mon", volume: 0 },
       { label: "Tue", volume: 0 },
@@ -168,7 +177,7 @@ function formatShare(n: number): string {
   return n === 0 ? "0.0%" : `${n.toFixed(1)}%`;
 }
 
-// ─── Sparkline (pure SVG, no dependency) ─────────────────────────────────────
+// ─── Sparkline (pure SVG, light palette) ─────────────────────────────────────
 
 function Sparkline({ data, color }: { data: number[]; color: string }) {
   const W = 80,
@@ -191,7 +200,6 @@ function Sparkline({ data, color }: { data: number[]; color: string }) {
         strokeLinejoin="round"
         opacity={0.85}
       />
-      {/* Gradient fill */}
       <defs>
         <linearGradient id={`sg-${color.replace("#", "")}`} x1="0" y1="0" x2="0" y2="1">
           <stop offset="0%" stopColor={color} stopOpacity="0.25" />
@@ -206,7 +214,7 @@ function Sparkline({ data, color }: { data: number[]; color: string }) {
   );
 }
 
-// ─── Bar Chart (pure SVG) ─────────────────────────────────────────────────────
+// ─── Bar Chart (pure SVG, light palette) ─────────────────────────────────────
 
 function BarChartView({ asset }: { asset: AssetRow }) {
   const W = 480,
@@ -218,7 +226,6 @@ function BarChartView({ asset }: { asset: AssetRow }) {
   const maxVol = Math.max(...data.map((d) => d.volume), 1);
   const barW = Math.floor((W - padX * 2) / data.length) - 6;
 
-  // Animated bars via CSS animation
   return (
     <svg
       viewBox={`0 0 ${W} ${H}`}
@@ -237,15 +244,16 @@ function BarChartView({ asset }: { asset: AssetRow }) {
               y1={y}
               x2={W - 8}
               y2={y}
-              stroke="#1E293B"
+              stroke="#b2c8cd"
               strokeWidth="1"
+              strokeDasharray="2 2"
             />
             <text
               x={padX - 4}
               y={y + 4}
               textAnchor="end"
               fontSize="9"
-              fill="#64748B"
+              fill="#8aa2b2"
             >
               {label}
             </text>
@@ -270,8 +278,7 @@ function BarChartView({ asset }: { asset: AssetRow }) {
               width={barW}
               height={H - padY - padBottom}
               rx="3"
-              fill="#0F172A"
-              opacity={0.6}
+              fill="#f6f9f6"
             />
             {/* Value bar */}
             <rect
@@ -281,10 +288,6 @@ function BarChartView({ asset }: { asset: AssetRow }) {
               height={barH > 0 ? barH : 0}
               rx="3"
               fill={asset.color}
-              opacity={0.85}
-              style={{
-                transformOrigin: `${x + barW / 2}px ${H - padBottom}px`,
-              }}
             />
             {/* Day label */}
             <text
@@ -292,11 +295,10 @@ function BarChartView({ asset }: { asset: AssetRow }) {
               y={H - padBottom + 14}
               textAnchor="middle"
               fontSize="10"
-              fill="#94A3B8"
+              fill="#101912"
             >
               {d.label}
             </text>
-            {/* Value on hover via title */}
             {d.volume > 0 && (
               <title>{`${d.label}: ${formatUsd(d.volume)}`}</title>
             )}
@@ -310,14 +312,14 @@ function BarChartView({ asset }: { asset: AssetRow }) {
         y1={H - padBottom}
         x2={W - 8}
         y2={H - padBottom}
-        stroke="#1E293B"
+        stroke="#b2c8cd"
         strokeWidth="1"
       />
     </svg>
   );
 }
 
-// ─── Donut Share Ring ─────────────────────────────────────────────────────────
+// ─── Donut Share Ring (pure SVG, light palette) ──────────────────────────────
 
 function DonutRing({ asset }: { asset: AssetRow }) {
   const r = 36,
@@ -329,7 +331,7 @@ function DonutRing({ asset }: { asset: AssetRow }) {
 
   return (
     <svg width={96} height={96} viewBox="0 0 96 96" className="shrink-0">
-      <circle cx={cx} cy={cy} r={r} fill="none" stroke="#1E293B" strokeWidth={strokeW} />
+      <circle cx={cx} cy={cy} r={r} fill="none" stroke="#f6f9f6" strokeWidth={strokeW} />
       <circle
         cx={cx}
         cy={cy}
@@ -340,19 +342,18 @@ function DonutRing({ asset }: { asset: AssetRow }) {
         strokeDasharray={`${filled} ${circ - filled}`}
         strokeDashoffset={circ / 4}
         strokeLinecap="round"
-        style={{ transition: "stroke-dasharray 0.6s ease" }}
       />
-      <text x={cx} y={cy - 4} textAnchor="middle" fontSize="11" fontWeight="bold" fill="white">
+      <text x={cx} y={cy - 4} textAnchor="middle" fontSize="11" fontWeight="bold" fill="#101912">
         {formatShare(asset.share)}
       </text>
-      <text x={cx} y={cy + 10} textAnchor="middle" fontSize="8" fill="#64748B">
+      <text x={cx} y={cy + 10} textAnchor="middle" fontSize="8" fill="#8aa2b2">
         Share
       </text>
     </svg>
   );
 }
 
-// ─── Chart Modal ──────────────────────────────────────────────────────────────
+// ─── Chart Modal & Morphing Content ──────────────────────────────────────────
 
 interface ChartModalProps {
   asset: AssetRow;
@@ -360,8 +361,105 @@ interface ChartModalProps {
   onSelectAsset: (asset: AssetRow) => void;
 }
 
+function ChartModalContent({
+  asset,
+  onClose,
+  onSelectAsset,
+}: {
+  asset: AssetRow;
+  onClose?: () => void;
+  onSelectAsset?: (asset: AssetRow) => void;
+}) {
+  const totalWeekly = asset.history.reduce((s, d) => s + d.volume, 0);
+  const peakDay = asset.history.reduce((a, b) => (b.volume > a.volume ? b : a));
+  const avgDaily = totalWeekly / asset.history.length;
+
+  return (
+    <div className="relative w-full max-w-2xl bg-[#ffffff] border border-[#b2c8cd] rounded-3xl shadow-xl overflow-hidden">
+      {/* Modal header */}
+      <div className="flex items-center justify-between px-6 py-4 border-b border-[#b2c8cd] bg-[#f6f9f6]">
+        <div className="flex items-center gap-3">
+          <div className="w-9 h-9 rounded-xl flex items-center justify-center font-bold text-sm bg-[#6b9e75]/15 text-[#6b9e75] border border-[#6b9e75]/30">
+            {asset.symbol.slice(0, 2)}
+          </div>
+          <div>
+            <div className="flex items-center gap-2">
+              <MorphingDialogTitle className="font-bold text-[#101912] text-base">{asset.symbol}</MorphingDialogTitle>
+              <MorphingDialogSubtitle className="text-[#8aa2b2] text-xs">&mdash; {asset.name}</MorphingDialogSubtitle>
+              <span className="flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-[#6b9e75]/15 text-[#6b9e75] border border-[#6b9e75]/30">
+                Viewing
+              </span>
+            </div>
+            <p className="text-xs text-[#8aa2b2]">7-Day Volume Distribution</p>
+          </div>
+        </div>
+        <MorphingDialogClose className="p-2 rounded-xl text-[#8aa2b2] hover:text-[#101912] hover:bg-[#b2c8cd]/20 transition-colors cursor-pointer" />
+      </div>
+
+      {/* Summary stats strip */}
+      <div className="grid grid-cols-3 divide-x divide-[#b2c8cd] border-b border-[#b2c8cd] bg-[#ffffff]">
+        {[
+          { label: "Total (7d)", value: formatUsd(totalWeekly) },
+          { label: "Peak Day", value: `${peakDay.label}: ${formatUsd(peakDay.volume)}` },
+          { label: "Avg / Day", value: formatUsd(avgDaily) },
+        ].map((s) => (
+          <div key={s.label} className="px-5 py-3 text-center">
+            <div className="text-[11px] text-[#8aa2b2] font-medium mb-0.5">{s.label}</div>
+            <div className="text-sm font-bold text-[#101912]">{s.value}</div>
+          </div>
+        ))}
+      </div>
+
+      {/* Bar chart + donut */}
+      <div className="flex flex-col sm:flex-row items-center gap-4 p-6 bg-[#ffffff]">
+        <div className="flex-1 w-full">
+          <BarChartView asset={asset} />
+        </div>
+        <div className="flex flex-col items-center gap-1 shrink-0">
+          <DonutRing asset={asset} />
+          <span className="text-[11px] text-[#8aa2b2]">Market Share</span>
+        </div>
+      </div>
+
+      {/* Asset switcher */}
+      {onSelectAsset && (
+        <div className="border-t border-[#b2c8cd] px-6 py-3 bg-[#ffffff]">
+          <div className="flex items-center gap-2 flex-wrap">
+            <span className="text-xs text-[#8aa2b2] font-medium shrink-0">Switch asset:</span>
+            {ASSETS.map((a) => (
+              <button
+                type="button"
+                key={a.symbol}
+                onClick={() => onSelectAsset(a)}
+                className={`px-2.5 py-1 rounded-lg text-[11px] font-semibold transition-all cursor-pointer ${
+                  a.symbol === asset.symbol
+                    ? "bg-[#6b9e75] text-[#ffffff]"
+                    : "bg-[#f6f9f6] text-[#101912] border border-[#b2c8cd] hover:bg-[#b2c8cd]/20"
+                }`}
+              >
+                {a.symbol}
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {/* Footer actions */}
+      <div className="border-t border-[#b2c8cd] px-6 py-3 flex items-center justify-between bg-[#f6f9f6]">
+        <div className="flex items-center gap-2 text-xs text-[#8aa2b2]">
+          <Activity className="w-3.5 h-3.5" />
+          <span>Rank #{asset.rank} · {asset.count} transfers · {formatShare(asset.share)} of total volume</span>
+        </div>
+        <MorphingDialogClose className="flex items-center gap-1.5 px-4 py-1.5 rounded-xl bg-[#ffffff] border border-[#b2c8cd] hover:bg-[#b2c8cd]/20 text-[#101912] text-xs font-semibold transition-colors cursor-pointer">
+          <Layers className="w-3.5 h-3.5" />
+          Back to Leaderboard
+        </MorphingDialogClose>
+      </div>
+    </div>
+  );
+}
+
 function ChartModal({ asset, onClose, onSelectAsset }: ChartModalProps) {
-  // Close on backdrop click
   const backdropRef = useRef<HTMLDivElement>(null);
   const handleBackdrop = useCallback(
     (e: React.MouseEvent) => {
@@ -370,7 +468,6 @@ function ChartModal({ asset, onClose, onSelectAsset }: ChartModalProps) {
     [onClose]
   );
 
-  // Close on Escape key
   useEffect(() => {
     const handler = (e: KeyboardEvent) => {
       if (e.key === "Escape") onClose();
@@ -379,120 +476,13 @@ function ChartModal({ asset, onClose, onSelectAsset }: ChartModalProps) {
     return () => window.removeEventListener("keydown", handler);
   }, [onClose]);
 
-  const totalWeekly = asset.history.reduce((s, d) => s + d.volume, 0);
-  const peakDay = asset.history.reduce((a, b) => (b.volume > a.volume ? b : a));
-  const avgDaily = totalWeekly / asset.history.length;
-
   return (
     <div
       ref={backdropRef}
       onClick={handleBackdrop}
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 backdrop-blur-sm p-4 animate-in fade-in duration-150"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-[#101912]/50 backdrop-blur-xs p-4"
     >
-      <div
-        className="relative w-full max-w-2xl bg-[#0A0F1D] border border-slate-800 rounded-3xl shadow-2xl overflow-hidden animate-in zoom-in-95 duration-200"
-        role="dialog"
-        aria-modal="true"
-        aria-label={`${asset.symbol} Volume Chart`}
-      >
-        {/* Modal header */}
-        <div
-          className="flex items-center justify-between px-6 py-4 border-b border-slate-800"
-          style={{ background: `${asset.color}10` }}
-        >
-          <div className="flex items-center gap-3">
-            <div
-              className="w-9 h-9 rounded-xl flex items-center justify-center font-bold text-sm"
-              style={{ background: `${asset.color}22`, color: asset.color }}
-            >
-              {asset.symbol.slice(0, 2)}
-            </div>
-            <div>
-              <div className="flex items-center gap-2">
-                <span className="font-bold text-white text-base">{asset.symbol}</span>
-                <span className="text-slate-400 text-xs">— {asset.name}</span>
-                {/* Active indicator */}
-                <span
-                  className="flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold"
-                  style={{ background: `${asset.color}22`, color: asset.color }}
-                >
-                  <span className="w-1.5 h-1.5 rounded-full inline-block animate-pulse" style={{ background: asset.color }} />
-                  Viewing
-                </span>
-              </div>
-              <p className="text-xs text-slate-400">7-Day Volume Distribution</p>
-            </div>
-          </div>
-          <button
-            onClick={onClose}
-            className="p-2 rounded-xl text-slate-400 hover:text-white hover:bg-slate-800 transition-colors"
-            aria-label="Close chart"
-          >
-            <X className="w-5 h-5" />
-          </button>
-        </div>
-
-        {/* Summary stats strip */}
-        <div className="grid grid-cols-3 divide-x divide-slate-800 border-b border-slate-800">
-          {[
-            { label: "Total (7d)", value: formatUsd(totalWeekly) },
-            { label: "Peak Day", value: `${peakDay.label}: ${formatUsd(peakDay.volume)}` },
-            { label: "Avg / Day", value: formatUsd(avgDaily) },
-          ].map((s) => (
-            <div key={s.label} className="px-5 py-3 text-center">
-              <div className="text-[11px] text-slate-400 font-medium mb-0.5">{s.label}</div>
-              <div className="text-sm font-bold text-white">{s.value}</div>
-            </div>
-          ))}
-        </div>
-
-        {/* Bar chart + donut */}
-        <div className="flex flex-col sm:flex-row items-center gap-4 p-6">
-          <div className="flex-1 w-full">
-            <BarChartView asset={asset} />
-          </div>
-          <div className="flex flex-col items-center gap-1 shrink-0">
-            <DonutRing asset={asset} />
-            <span className="text-[11px] text-slate-400">Market Share</span>
-          </div>
-        </div>
-
-        {/* Asset switcher */}
-        <div className="border-t border-slate-800 px-6 py-3">
-          <div className="flex items-center gap-2 flex-wrap">
-            <span className="text-xs text-slate-400 font-medium shrink-0">Switch asset:</span>
-            {ASSETS.map((a) => (
-              <button
-                key={a.symbol}
-                onClick={() => onSelectAsset(a)}
-                className="px-2.5 py-1 rounded-lg text-[11px] font-semibold transition-all"
-                style={
-                  a.symbol === asset.symbol
-                    ? { background: `${a.color}30`, color: a.color, border: `1px solid ${a.color}50` }
-                    : { background: "transparent", color: "#64748B", border: "1px solid #1E293B" }
-                }
-              >
-                {a.symbol}
-              </button>
-            ))}
-          </div>
-        </div>
-
-        {/* Footer actions */}
-        <div className="border-t border-slate-800 px-6 py-3 flex items-center justify-between bg-[#080D1A]">
-          <div className="flex items-center gap-2 text-xs text-slate-400">
-            <Activity className="w-3.5 h-3.5" />
-            <span>Rank #{asset.rank} · {asset.count} transfers · {formatShare(asset.share)} of total volume</span>
-          </div>
-          <button
-            onClick={onClose}
-            className="flex items-center gap-1.5 px-4 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-semibold transition-colors"
-          >
-            <Layers className="w-3.5 h-3.5" />
-            Back to Leaderboard
-          </button>
-        </div>
-      </div>
+      <ChartModalContent asset={asset} onClose={onClose} onSelectAsset={onSelectAsset} />
     </div>
   );
 }
@@ -504,12 +494,12 @@ function RankBadge({ rank }: { rank: number }) {
   const silver = rank === 2;
   const bronze = rank === 3;
   const cls = gold
-    ? "text-amber-400 bg-amber-400/10 border-amber-400/30"
+    ? "text-[#6b9e75] bg-[#6b9e75]/10 border-[#6b9e75]/30 font-bold"
     : silver
-    ? "text-slate-300 bg-slate-300/10 border-slate-500/30"
+    ? "text-[#101912] bg-[#b2c8cd]/20 border-[#b2c8cd] font-bold"
     : bronze
-    ? "text-orange-400 bg-orange-400/10 border-orange-400/30"
-    : "text-slate-500 bg-slate-800/60 border-slate-700/40";
+    ? "text-[#8aa2b2] bg-[#8aa2b2]/10 border-[#8aa2b2]/30 font-bold"
+    : "text-[#8aa2b2] bg-[#f6f9f6] border-[#b2c8cd]";
   return (
     <span
       className={`inline-flex items-center justify-center w-7 h-7 rounded-lg text-xs font-bold border ${cls}`}
@@ -532,7 +522,6 @@ export function TokenVolumeLeaderboard() {
 
   const closeChart = useCallback(() => {
     setIsChartVisible(false);
-    // Keep selectedAsset so the closing animation sees the right data
     setTimeout(() => setSelectedAsset(null), 200);
   }, []);
 
@@ -544,21 +533,21 @@ export function TokenVolumeLeaderboard() {
 
   return (
     <>
-      {/* ── Leaderboard Card ── */}
-      <div className="rounded-3xl bg-[#0F172A]/80 border border-slate-800 shadow-2xl backdrop-blur-xl overflow-hidden">
+      {/* Leaderboard Card */}
+      <div className="rounded-3xl bg-[#ffffff] border border-[#b2c8cd] shadow-xs overflow-hidden">
         {/* Card Header */}
-        <div className="flex items-center justify-between px-5 sm:px-6 py-4 border-b border-slate-800 bg-[#080D1A]/60">
+        <div className="flex items-center justify-between px-5 sm:px-6 py-4 border-b border-[#b2c8cd] bg-[#f6f9f6]">
           <div className="flex items-center gap-3">
-            <div className="p-2 rounded-xl bg-indigo-500/10 border border-indigo-500/20">
-              <BarChart3 className="w-4 h-4 text-indigo-400" />
+            <div className="p-2 rounded-xl bg-[#6b9e75]/15 border border-[#6b9e75]/30">
+              <BarChart3 className="w-4 h-4 text-[#6b9e75]" />
             </div>
             <div>
-              <h2 className="text-xs font-bold text-white tracking-widest uppercase">
+              <h2 className="text-xs font-bold text-[#101912] tracking-widest uppercase">
                 Token Asset Volume Leaderboard
               </h2>
-              <p className="text-[11px] text-slate-400 mt-0.5">
+              <p className="text-[11px] text-[#8aa2b2] mt-0.5">
                 Total:{" "}
-                <span className="text-emerald-400 font-semibold">
+                <span className="text-[#6b9e75] font-semibold">
                   {formatUsd(totalVolume)}
                 </span>{" "}
                 · {ASSETS.length} assets
@@ -566,10 +555,10 @@ export function TokenVolumeLeaderboard() {
             </div>
           </div>
 
-          {/* Click to Open Chart */}
           <button
+            type="button"
             onClick={() => openChart(selectedAsset ?? ASSETS[0])}
-            className="hidden sm:flex items-center gap-1.5 text-xs font-semibold text-sky-400 hover:text-sky-300 hover:underline transition-colors"
+            className="hidden sm:flex items-center gap-1.5 text-xs font-semibold text-[#6b9e75] hover:underline transition-colors cursor-pointer"
           >
             <ExternalLink className="w-3.5 h-3.5" />
             Click to Open Chart
@@ -580,7 +569,7 @@ export function TokenVolumeLeaderboard() {
         <div className="overflow-x-auto">
           <table className="w-full text-left text-xs">
             <thead>
-              <tr className="border-b border-slate-800/80 text-slate-500 font-semibold uppercase tracking-widest text-[10px]">
+              <tr className="border-b border-[#b2c8cd] text-[#8aa2b2] font-semibold uppercase tracking-widest text-[10px]">
                 <th className="py-3 px-4 sm:px-5 w-10">#</th>
                 <th className="py-3 px-2">Asset</th>
                 <th className="py-3 px-3 text-center">Count</th>
@@ -590,16 +579,16 @@ export function TokenVolumeLeaderboard() {
                 <th className="py-3 px-3 text-center">View</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-slate-800/50">
+            <tbody className="divide-y divide-[#b2c8cd]/40">
               {ASSETS.map((asset) => {
                 const isActive = selectedAsset?.symbol === asset.symbol && isChartVisible;
                 return (
                   <tr
                     key={asset.symbol}
-                    className={`group transition-colors ${
+                    className={`transition-colors ${
                       isActive
-                        ? "bg-slate-800/40"
-                        : "hover:bg-slate-800/20"
+                        ? "bg-[#f6f9f6]"
+                        : "hover:bg-[#f6f9f6]"
                     }`}
                   >
                     {/* Rank */}
@@ -610,22 +599,19 @@ export function TokenVolumeLeaderboard() {
                     {/* Asset name */}
                     <td className="py-3.5 px-2">
                       <div className="flex items-center gap-2.5">
-                        {/* Color dot */}
                         <div
                           className="w-2 h-2 rounded-full shrink-0"
                           style={{ background: asset.color }}
                         />
                         <div>
-                          <span className="font-bold text-white text-sm">{asset.symbol}</span>
-                          <span className="text-slate-500 text-[11px] ml-1.5 hidden sm:inline">
+                          <span className="font-bold text-[#101912] text-sm">{asset.symbol}</span>
+                          <span className="text-[#8aa2b2] text-[11px] ml-1.5 hidden sm:inline">
                             {asset.name}
                           </span>
                         </div>
-                        {/* Active badge */}
                         {isActive && (
                           <span
-                            className="hidden sm:inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md text-[10px] font-semibold"
-                            style={{ background: `${asset.color}22`, color: asset.color }}
+                            className="hidden sm:inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md text-[10px] font-semibold bg-[#6b9e75]/15 text-[#6b9e75] border border-[#6b9e75]/30"
                           >
                             <ChevronUp className="w-2.5 h-2.5" />
                             Viewing
@@ -635,12 +621,12 @@ export function TokenVolumeLeaderboard() {
                     </td>
 
                     {/* Count */}
-                    <td className="py-3.5 px-3 text-center text-slate-300 font-mono font-semibold">
+                    <td className="py-3.5 px-3 text-center text-[#101912] font-mono font-semibold">
                       {asset.count}
                     </td>
 
                     {/* Total Amount */}
-                    <td className="py-3.5 px-3 text-right font-mono font-bold" style={{ color: "#00E699" }}>
+                    <td className="py-3.5 px-3 text-right font-mono font-bold text-[#6b9e75]">
                       {formatUsd(asset.totalAmount)}
                     </td>
 
@@ -652,11 +638,10 @@ export function TokenVolumeLeaderboard() {
                     {/* Share */}
                     <td className="py-3.5 px-3 text-right">
                       <div className="flex flex-col items-end gap-1">
-                        <span className="font-semibold font-mono" style={{ color: "#C084FC" }}>
+                        <span className="font-semibold font-mono text-[#101912]">
                           {formatShare(asset.share)}
                         </span>
-                        {/* Mini progress bar */}
-                        <div className="w-14 h-1 rounded-full bg-slate-800 overflow-hidden hidden sm:block">
+                        <div className="w-14 h-1 rounded-full bg-[#f6f9f6] border border-[#b2c8cd] overflow-hidden hidden sm:block">
                           <div
                             className="h-full rounded-full transition-all duration-500"
                             style={{
@@ -668,25 +653,38 @@ export function TokenVolumeLeaderboard() {
                       </div>
                     </td>
 
-                    {/* View Button */}
+                    {/* View Button with MorphingDialog */}
                     <td className="py-3.5 px-3 text-center">
-                      <button
-                        onClick={() => openChart(asset)}
-                        aria-label={`View ${asset.symbol} chart`}
-                        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-[11px] font-semibold border transition-all duration-150 active:scale-95"
-                        style={{
-                          color: isActive ? "#fff" : "#0EA5E9",
-                          borderColor: isActive ? asset.color : "#0EA5E950",
-                          background: isActive ? asset.color : "#0EA5E908",
+                      <MorphingDialog
+                        transition={{
+                          type: 'spring',
+                          stiffness: 280,
+                          damping: 24,
                         }}
                       >
-                        {isActive ? (
-                          <TrendingUp className="w-3 h-3" />
-                        ) : (
-                          <Eye className="w-3 h-3" />
-                        )}
-                        {isActive ? "Live" : "View"}
-                      </button>
+                        <MorphingDialogTrigger
+                          className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-[11px] font-semibold border transition-all cursor-pointer ${
+                            isActive
+                              ? "bg-[#6b9e75] text-[#ffffff] border-[#6b9e75]"
+                              : "bg-[#6b9e75]/10 text-[#6b9e75] border-[#6b9e75]/30 hover:bg-[#6b9e75] hover:text-[#ffffff]"
+                          }`}
+                        >
+                          {isActive ? (
+                            <TrendingUp className="w-3 h-3" />
+                          ) : (
+                            <Eye className="w-3 h-3" />
+                          )}
+                          <span>{isActive ? "Live" : "View"}</span>
+                        </MorphingDialogTrigger>
+                        <MorphingDialogContainer>
+                          <MorphingDialogContent className="relative w-full max-w-2xl bg-[#ffffff] border border-[#b2c8cd] rounded-3xl shadow-xl overflow-hidden p-0">
+                            <ChartModalContent
+                              asset={asset}
+                              onSelectAsset={handleSelectAsset}
+                            />
+                          </MorphingDialogContent>
+                        </MorphingDialogContainer>
+                      </MorphingDialog>
                     </td>
                   </tr>
                 );
@@ -695,14 +693,15 @@ export function TokenVolumeLeaderboard() {
           </table>
         </div>
 
-        {/* Mobile "Open Chart" footer strip */}
-        <div className="sm:hidden border-t border-slate-800 px-5 py-3 flex items-center justify-between">
-          <span className="text-xs text-slate-400">
+        {/* Mobile footer */}
+        <div className="sm:hidden border-t border-[#b2c8cd] px-5 py-3 flex items-center justify-between">
+          <span className="text-xs text-[#8aa2b2]">
             {selectedAsset ? `Viewing: ${selectedAsset.symbol}` : "Select an asset"}
           </span>
           <button
+            type="button"
             onClick={() => openChart(selectedAsset ?? ASSETS[0])}
-            className="flex items-center gap-1 text-xs font-semibold text-sky-400"
+            className="flex items-center gap-1 text-xs font-semibold text-[#6b9e75]"
           >
             <BarChart3 className="w-3.5 h-3.5" />
             Open Chart
@@ -710,7 +709,7 @@ export function TokenVolumeLeaderboard() {
         </div>
       </div>
 
-      {/* ── Chart Modal ── */}
+      {/* Chart Modal */}
       {isChartVisible && selectedAsset && (
         <ChartModal
           asset={selectedAsset}
@@ -722,3 +721,4 @@ export function TokenVolumeLeaderboard() {
   );
 }
 
+export default TokenVolumeLeaderboard;

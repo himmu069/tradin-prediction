@@ -17,11 +17,10 @@ export function SimulationModal(): React.JSX.Element | null {
     setSuccessMsg(null);
 
     if (chimeEnabled) {
-      playChime(1046.5, 0.2); // C6 notification chime
+      playChime(1046.5, 0.2);
     }
 
     try {
-      // Broadcast or call API
       await fetch('/api/volatility', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -39,23 +38,23 @@ export function SimulationModal(): React.JSX.Element | null {
   };
 
   return (
-    <div className="fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4 animate-in fade-in duration-150">
-      <div className="bg-[#0F172A] border border-slate-700/80 rounded-2xl max-w-lg w-full p-6 shadow-2xl relative text-slate-100">
+    <div className="fixed inset-0 z-50 bg-[#101912]/50 backdrop-blur-xs flex items-center justify-center p-4">
+      <div className="bg-[#ffffff] border border-[#b2c8cd] rounded-2xl max-w-lg w-full p-6 shadow-xl relative text-[#101912]">
         {/* Header */}
-        <div className="flex items-center justify-between pb-4 border-b border-slate-800">
+        <div className="flex items-center justify-between pb-4 border-b border-[#b2c8cd]">
           <div className="flex items-center space-x-2.5">
-            <div className="w-8 h-8 rounded-lg bg-purple-600/20 text-purple-400 border border-purple-500/30 flex items-center justify-center font-bold">
+            <div className="w-8 h-8 rounded-lg bg-[#6b9e75]/15 text-[#6b9e75] border border-[#6b9e75]/30 flex items-center justify-center font-bold">
               <Play className="w-4 h-4 fill-current" />
             </div>
             <div>
-              <h3 className="font-bold text-base text-white">Live Platform Simulation Engine</h3>
-              <p className="text-xs text-slate-400">Trigger real-time cross-module telemetry &amp; events</p>
+              <h3 className="font-bold text-base text-[#101912]">Live Platform Simulation Engine</h3>
+              <p className="text-xs text-[#8aa2b2]">Trigger real-time cross-module telemetry &amp; events</p>
             </div>
           </div>
           <button
             type="button"
             onClick={() => setSimModalOpen(false)}
-            className="p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 cursor-pointer transition-colors"
+            className="p-1.5 rounded-lg text-[#8aa2b2] hover:text-[#101912] hover:bg-[#b2c8cd]/20 cursor-pointer transition-colors"
           >
             <X className="w-5 h-5" />
           </button>
@@ -63,8 +62,8 @@ export function SimulationModal(): React.JSX.Element | null {
 
         {/* Success Alert */}
         {successMsg && (
-          <div className="mt-4 p-3 rounded-xl bg-emerald-500/15 border border-emerald-500/30 text-emerald-300 text-xs flex items-center space-x-2 animate-in fade-in">
-            <CheckCircle2 className="w-4 h-4 shrink-0 text-emerald-400" />
+          <div className="mt-4 p-3 rounded-xl bg-[#6b9e75]/15 border border-[#6b9e75]/30 text-[#6b9e75] text-xs flex items-center space-x-2">
+            <CheckCircle2 className="w-4 h-4 shrink-0 text-[#6b9e75]" />
             <span>{successMsg}</span>
           </div>
         )}
@@ -76,23 +75,23 @@ export function SimulationModal(): React.JSX.Element | null {
             type="button"
             disabled={runningSim !== null}
             onClick={() => triggerScenario("mega_whale", "Mega Whale Transfer")}
-            className="w-full p-3.5 rounded-xl bg-slate-900/80 hover:bg-slate-800/80 border border-slate-800 hover:border-amber-500/40 text-left transition-all flex items-center justify-between group cursor-pointer"
+            className="w-full p-3.5 rounded-xl bg-[#f6f9f6] hover:bg-[#b2c8cd]/20 border border-[#b2c8cd] hover:border-[#6b9e75] text-left transition-all flex items-center justify-between group cursor-pointer"
           >
             <div className="flex items-center space-x-3">
-              <div className="w-9 h-9 rounded-lg bg-amber-500/10 text-amber-400 border border-amber-500/20 flex items-center justify-center">
+              <div className="w-9 h-9 rounded-lg bg-[#6b9e75]/15 text-[#6b9e75] border border-[#6b9e75]/30 flex items-center justify-center">
                 <Zap className="w-4 h-4" />
               </div>
               <div>
-                <div className="font-semibold text-xs text-white group-hover:text-amber-300 transition-colors">
+                <div className="font-semibold text-xs text-[#101912] group-hover:text-[#6b9e75] transition-colors">
                   Mega Whale Transfer ($2.5M USDT)
                 </div>
-                <div className="text-[11px] text-slate-400">Fires audio chime, updates radar tape &amp; watchlist log</div>
+                <div className="text-[11px] text-[#8aa2b2]">Fires audio chime, updates radar tape &amp; watchlist log</div>
               </div>
             </div>
             {runningSim === "mega_whale" ? (
-              <RefreshCw className="w-4 h-4 text-amber-400 animate-spin" />
+              <RefreshCw className="w-4 h-4 text-[#6b9e75] animate-spin" />
             ) : (
-              <span className="text-xs text-slate-400 group-hover:text-white">Trigger &rarr;</span>
+              <span className="text-xs text-[#8aa2b2] group-hover:text-[#101912]">&rarr;</span>
             )}
           </button>
 
@@ -101,23 +100,23 @@ export function SimulationModal(): React.JSX.Element | null {
             type="button"
             disabled={runningSim !== null}
             onClick={() => triggerScenario("flash_crash", "Flash Crash & Circuit Breaker")}
-            className="w-full p-3.5 rounded-xl bg-slate-900/80 hover:bg-slate-800/80 border border-slate-800 hover:border-rose-500/40 text-left transition-all flex items-center justify-between group cursor-pointer"
+            className="w-full p-3.5 rounded-xl bg-[#f6f9f6] hover:bg-[#b2c8cd]/20 border border-[#b2c8cd] hover:border-[#6b9e75] text-left transition-all flex items-center justify-between group cursor-pointer"
           >
             <div className="flex items-center space-x-3">
-              <div className="w-9 h-9 rounded-lg bg-rose-500/10 text-rose-400 border border-rose-500/20 flex items-center justify-center">
+              <div className="w-9 h-9 rounded-lg bg-[#8aa2b2]/20 text-[#8aa2b2] border border-[#8aa2b2]/40 flex items-center justify-center">
                 <AlertTriangle className="w-4 h-4" />
               </div>
               <div>
-                <div className="font-semibold text-xs text-white group-hover:text-rose-300 transition-colors">
+                <div className="font-semibold text-xs text-[#101912] group-hover:text-[#6b9e75] transition-colors">
                   Flash Crash &amp; Circuit Breaker
                 </div>
-                <div className="text-[11px] text-slate-400">Trips half-open circuit breaker, backoff timeline &amp; stale cache</div>
+                <div className="text-[11px] text-[#8aa2b2]">Trips circuit breaker, backoff timeline &amp; stale cache</div>
               </div>
             </div>
             {runningSim === "flash_crash" ? (
-              <RefreshCw className="w-4 h-4 text-rose-400 animate-spin" />
+              <RefreshCw className="w-4 h-4 text-[#8aa2b2] animate-spin" />
             ) : (
-              <span className="text-xs text-slate-400 group-hover:text-white">Trigger &rarr;</span>
+              <span className="text-xs text-[#8aa2b2] group-hover:text-[#101912]">&rarr;</span>
             )}
           </button>
 
@@ -126,33 +125,33 @@ export function SimulationModal(): React.JSX.Element | null {
             type="button"
             disabled={runningSim !== null}
             onClick={() => triggerScenario("malicious_block", "Toxic Block Quarantine")}
-            className="w-full p-3.5 rounded-xl bg-slate-900/80 hover:bg-slate-800/80 border border-slate-800 hover:border-purple-500/40 text-left transition-all flex items-center justify-between group cursor-pointer"
+            className="w-full p-3.5 rounded-xl bg-[#f6f9f6] hover:bg-[#b2c8cd]/20 border border-[#b2c8cd] hover:border-[#6b9e75] text-left transition-all flex items-center justify-between group cursor-pointer"
           >
             <div className="flex items-center space-x-3">
-              <div className="w-9 h-9 rounded-lg bg-purple-500/10 text-purple-400 border border-purple-500/20 flex items-center justify-center">
+              <div className="w-9 h-9 rounded-lg bg-[#6b9e75]/15 text-[#6b9e75] border border-[#6b9e75]/30 flex items-center justify-center">
                 <ShieldAlert className="w-4 h-4" />
               </div>
               <div>
-                <div className="font-semibold text-xs text-white group-hover:text-purple-300 transition-colors">
+                <div className="font-semibold text-xs text-[#101912] group-hover:text-[#6b9e75] transition-colors">
                   Toxic Block Quarantine &amp; Sanitizer Test
                 </div>
-                <div className="text-[11px] text-slate-400">Pushes bad header block, verifies quarantine log &amp; GoPlus alert</div>
+                <div className="text-[11px] text-[#8aa2b2]">Pushes bad header block, verifies quarantine log</div>
               </div>
             </div>
             {runningSim === "malicious_block" ? (
-              <RefreshCw className="w-4 h-4 text-purple-400 animate-spin" />
+              <RefreshCw className="w-4 h-4 text-[#6b9e75] animate-spin" />
             ) : (
-              <span className="text-xs text-slate-400 group-hover:text-white">Trigger &rarr;</span>
+              <span className="text-xs text-[#8aa2b2] group-hover:text-[#101912]">&rarr;</span>
             )}
           </button>
         </div>
 
         {/* Footer */}
-        <div className="mt-5 pt-3 border-t border-slate-800 flex justify-end">
+        <div className="mt-5 pt-3 border-t border-[#b2c8cd] flex justify-end">
           <button
             type="button"
             onClick={() => setSimModalOpen(false)}
-            className="px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 hover:text-white text-xs font-semibold cursor-pointer transition-colors"
+            className="px-4 py-2 rounded-xl bg-[#f6f9f6] hover:bg-[#b2c8cd]/20 border border-[#b2c8cd] text-[#101912] text-xs font-semibold cursor-pointer transition-colors"
           >
             Close
           </button>
@@ -163,4 +162,3 @@ export function SimulationModal(): React.JSX.Element | null {
 }
 
 export default SimulationModal;
-

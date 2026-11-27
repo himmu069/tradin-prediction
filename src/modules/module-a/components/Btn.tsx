@@ -1,4 +1,5 @@
 import React from 'react';
+import { Magnetic } from '@/components/motion-primitives/magnetic';
 
 export interface BtnProps {
   onClick: () => void | Promise<void>;
@@ -10,19 +11,19 @@ export interface BtnProps {
 }
 
 const BG: Record<string, string> = {
-  primary: 'linear-gradient(135deg, #8b5cf6 0%, #6366f1 100%)',
-  secondary: '#1b1233',
-  danger: 'linear-gradient(135deg, #ef4444 0%, #b91c1c 100%)',
+  primary: '#6b9e75',
+  secondary: '#ffffff',
+  danger: '#8aa2b2',
 };
 
 const BORDERS: Record<string, string> = {
-  primary: '1px solid #a78bfa',
-  secondary: '1px solid #3d266e',
-  danger: '1px solid #f87171',
+  primary: '1px solid #6b9e75',
+  secondary: '1px solid #b2c8cd',
+  danger: '1px solid #8aa2b2',
 };
 
 /**
- * Accessible Cyber-Violet terminal button with loading and disabled states.
+ * Accessible institutional terminal button with loading and disabled states.
  * Guarantees minimum 44px height for accessibility standards.
  *
  * @param props - Button properties
@@ -37,7 +38,7 @@ export function Btn({
   'aria-label': ariaLabel,
 }: BtnProps): React.JSX.Element {
   const isDisabled = disabled || loading;
-  return (
+  const buttonElement = (
     <button
       type="button"
       aria-label={ariaLabel ?? label}
@@ -49,16 +50,15 @@ export function Btn({
       style={{
         minHeight: 44,
         padding: '0 18px',
-        background: isDisabled ? '#241b3d' : BG[variant] ?? BG.primary,
-        color: isDisabled ? '#64748b' : '#ffffff',
-        border: isDisabled ? '1px solid #2d224d' : BORDERS[variant] ?? '1px solid #a78bfa',
+        background: isDisabled ? '#f6f9f6' : BG[variant] ?? BG.primary,
+        color: isDisabled ? '#b2c8cd' : variant === 'secondary' ? '#101912' : '#ffffff',
+        border: isDisabled ? '1px solid #b2c8cd' : BORDERS[variant] ?? '1px solid #6b9e75',
         borderRadius: 8,
         fontWeight: 600,
         fontSize: 13,
         letterSpacing: '0.02em',
         cursor: isDisabled ? 'not-allowed' : 'pointer',
-        boxShadow:
-          !isDisabled && variant === 'primary' ? '0 0 15px rgba(139, 92, 246, 0.35)' : 'none',
+        boxShadow: 'none',
         transition: 'all 0.15s ease-in-out',
         display: 'inline-flex',
         alignItems: 'center',
@@ -66,7 +66,7 @@ export function Btn({
         gap: 8,
       }}
       onFocus={(e): void => {
-        e.currentTarget.style.outline = '2px solid #c084fc';
+        e.currentTarget.style.outline = '2px solid #6b9e75';
         e.currentTarget.style.outlineOffset = '2px';
       }}
       onBlur={(e): void => {
@@ -76,4 +76,10 @@ export function Btn({
       {loading ? '⟳ Processing…' : label}
     </button>
   );
+
+  if (variant === 'primary' && !isDisabled) {
+    return <Magnetic intensity={0.15}>{buttonElement}</Magnetic>;
+  }
+
+  return buttonElement;
 }

@@ -1,6 +1,13 @@
 import type { Metadata } from "next";
+import { Moderustic } from "next/font/google";
 import "@/styles/globals.css";
 import { ChainScopeProvider } from "@/utils/store";
+
+const moderustic = Moderustic({
+  subsets: ["latin"],
+  variable: "--font-moderustic",
+  display: "swap",
+});
 
 export const metadata: Metadata = {
   title: "ChainScope OS | Unified Blockchain Intelligence & Reliability Platform",
@@ -14,8 +21,8 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="en" className="dark h-full antialiased">
-      <body className="min-h-full flex flex-col font-sans bg-[#080D1A] text-slate-100">
+    <html lang="en" className={`${moderustic.variable} h-full antialiased`}>
+      <body className="min-h-full flex flex-col font-sans bg-[#f6f9f6] text-[#101912]">
         <ChainScopeProvider>
           {children}
         </ChainScopeProvider>
@@ -23,4 +30,3 @@ export default function RootLayout({
     </html>
   );
 }
-

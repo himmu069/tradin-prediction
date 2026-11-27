@@ -6,7 +6,7 @@ import { TestingErrorTerminal } from "@/modules/module-a";
 
 export default function TestingLabPage() {
   return (
-    <Suspense fallback={<div className="min-h-screen bg-[#080D1A]" />}>
+    <Suspense fallback={<div className="min-h-screen bg-[#f6f9f6]" />}>
       <Layout currentModule="testing-lab">
         <TestingErrorTerminal hideHeader />
       </Layout>

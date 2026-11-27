@@ -86,14 +86,14 @@ export const DiagnosticsCard: React.FC<DiagnosticsCardProps> = ({
   const getStatusBadge = (status: string, configured: boolean): React.JSX.Element => {
     if (!configured || status === 'not configured') {
       return (
-        <span style={{ fontSize: '12px', padding: '2px 8px', borderRadius: '4px', backgroundColor: '#e5e7eb', color: '#4b5563', fontWeight: 600 }}>
+        <span style={{ fontSize: '12px', padding: '2px 8px', borderRadius: '4px', backgroundColor: '#f6f9f6', color: '#8aa2b2', border: '1px solid #b2c8cd', fontWeight: 600 }}>
           Not Configured
         </span>
       );
     }
     const isOnline = status === 'online';
     return (
-      <span style={{ fontSize: '12px', padding: '2px 8px', borderRadius: '4px', backgroundColor: isOnline ? '#dcfce7' : '#fee2e2', color: isOnline ? '#15803d' : '#b91c1c', fontWeight: 600 }}>
+      <span style={{ fontSize: '12px', padding: '2px 8px', borderRadius: '4px', backgroundColor: isOnline ? 'rgba(107, 158, 117, 0.15)' : 'rgba(138, 162, 178, 0.2)', color: isOnline ? '#6b9e75' : '#8aa2b2', border: `1px solid ${isOnline ? '#6b9e75' : '#8aa2b2'}`, fontWeight: 600 }}>
         {status.toUpperCase()}
       </span>
     );
@@ -105,24 +105,24 @@ export const DiagnosticsCard: React.FC<DiagnosticsCardProps> = ({
       data-testid="diagnostics-card"
       style={{
         backgroundColor: '#ffffff',
-        border: '1px solid #e5e7eb',
+        border: '1px solid #b2c8cd',
         borderRadius: '8px',
         padding: '20px',
         marginBottom: '24px',
-        boxShadow: '0 1px 3px rgba(0, 0, 0, 0.05)',
+        boxShadow: '0 1px 3px rgba(16, 25, 18, 0.05)',
       }}
     >
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '14px' }}>
-        <h2 style={{ fontSize: '18px', fontWeight: 600, margin: 0, color: '#111827' }}>
+        <h2 style={{ fontSize: '18px', fontWeight: 600, margin: 0, color: '#101912' }}>
           Real-Time Diagnostics
         </h2>
-        <span style={{ fontSize: '12px', color: '#6b7280' }}>
+        <span style={{ fontSize: '12px', color: '#8aa2b2' }}>
           {lastRefreshed ? `Refreshed: ${lastRefreshed} (5s auto)` : 'Polling 5s...'}
         </span>
       </div>
 
       {error && (
-        <div style={{ padding: '8px 12px', backgroundColor: '#fee2e2', color: '#b91c1c', borderRadius: '6px', fontSize: '13px', marginBottom: '12px' }}>
+        <div style={{ padding: '8px 12px', backgroundColor: 'rgba(138, 162, 178, 0.15)', color: '#101912', border: '1px solid #8aa2b2', borderRadius: '6px', fontSize: '13px', marginBottom: '12px' }}>
           {error}
         </div>
       )}
@@ -130,18 +130,18 @@ export const DiagnosticsCard: React.FC<DiagnosticsCardProps> = ({
       {data && (
         <div style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
           <div>
-            <h3 style={{ fontSize: '13px', textTransform: 'uppercase', color: '#6b7280', margin: '0 0 8px 0', letterSpacing: '0.05em' }}>
+            <h3 style={{ fontSize: '13px', textTransform: 'uppercase', color: '#8aa2b2', margin: '0 0 8px 0', letterSpacing: '0.05em' }}>
               Providers & Circuit Breakers
             </h3>
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(160px, 1fr))', gap: '8px' }}>
               {Object.entries(data.providers).map(([key, provider]) => (
-                <div key={key} style={{ backgroundColor: '#f9fafb', padding: '10px 12px', borderRadius: '6px', border: '1px solid #f3f4f6' }}>
+                <div key={key} style={{ backgroundColor: '#f6f9f6', padding: '10px 12px', borderRadius: '6px', border: '1px solid #b2c8cd' }}>
                   <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '4px' }}>
-                    <strong style={{ fontSize: '14px', color: '#111827' }}>{provider.name}</strong>
+                    <strong style={{ fontSize: '14px', color: '#101912' }}>{provider.name}</strong>
                     {getStatusBadge(provider.status, provider.configured)}
                   </div>
-                  <div style={{ fontSize: '12px', color: '#6b7280' }}>
-                    Breaker: <span style={{ color: provider.circuitBreakerState === 'CLOSED' ? '#15803d' : '#b91c1c', fontWeight: 600 }}>{provider.circuitBreakerState}</span>
+                  <div style={{ fontSize: '12px', color: '#8aa2b2' }}>
+                    Breaker: <span style={{ color: provider.circuitBreakerState === 'CLOSED' ? '#6b9e75' : '#8aa2b2', fontWeight: 600 }}>{provider.circuitBreakerState}</span>
                   </div>
                 </div>
               ))}
@@ -149,17 +149,17 @@ export const DiagnosticsCard: React.FC<DiagnosticsCardProps> = ({
           </div>
 
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(130px, 1fr))', gap: '8px' }}>
-            <div style={{ backgroundColor: '#f9fafb', padding: '10px 12px', borderRadius: '6px', border: '1px solid #f3f4f6' }}>
-              <span style={{ fontSize: '12px', color: '#6b7280', display: 'block' }}>Cache Hits / Misses</span>
-              <strong style={{ fontSize: '15px', color: '#111827' }}>{data.cache.hits} / {data.cache.misses}</strong>
+            <div style={{ backgroundColor: '#f6f9f6', padding: '10px 12px', borderRadius: '6px', border: '1px solid #b2c8cd' }}>
+              <span style={{ fontSize: '12px', color: '#8aa2b2', display: 'block' }}>Cache Hits / Misses</span>
+              <strong style={{ fontSize: '15px', color: '#101912' }}>{data.cache.hits} / {data.cache.misses}</strong>
             </div>
-            <div style={{ backgroundColor: '#f9fafb', padding: '10px 12px', borderRadius: '6px', border: '1px solid #f3f4f6' }}>
-              <span style={{ fontSize: '12px', color: '#6b7280', display: 'block' }}>Cache Hit Ratio</span>
-              <strong style={{ fontSize: '15px', color: '#111827' }}>{(data.cache.hitRatio * 100).toFixed(0)}%</strong>
+            <div style={{ backgroundColor: '#f6f9f6', padding: '10px 12px', borderRadius: '6px', border: '1px solid #b2c8cd' }}>
+              <span style={{ fontSize: '12px', color: '#8aa2b2', display: 'block' }}>Cache Hit Ratio</span>
+              <strong style={{ fontSize: '15px', color: '#101912' }}>{(data.cache.hitRatio * 100).toFixed(0)}%</strong>
             </div>
-            <div style={{ backgroundColor: '#f9fafb', padding: '10px 12px', borderRadius: '6px', border: '1px solid #f3f4f6' }}>
-              <span style={{ fontSize: '12px', color: '#6b7280', display: 'block' }}>Quarantined Records</span>
-              <strong style={{ fontSize: '15px', color: '#111827' }}>{data.quarantine.quarantinedCount}</strong>
+            <div style={{ backgroundColor: '#f6f9f6', padding: '10px 12px', borderRadius: '6px', border: '1px solid #b2c8cd' }}>
+              <span style={{ fontSize: '12px', color: '#8aa2b2', display: 'block' }}>Quarantined Records</span>
+              <strong style={{ fontSize: '15px', color: '#101912' }}>{data.quarantine.quarantinedCount}</strong>
             </div>
           </div>
         </div>

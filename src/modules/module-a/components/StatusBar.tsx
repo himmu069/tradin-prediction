@@ -28,8 +28,8 @@ interface DiagnosticsData {
  * @returns React element
  */
 function ProviderChip({ name, configured, rateLimit }: ProviderChipProps): React.JSX.Element {
-  const bg = configured ? '#d1fae5' : '#f3f4f6';
-  const color = configured ? '#065f46' : '#6b7280';
+  const bg = configured ? 'rgba(107, 158, 117, 0.15)' : '#f6f9f6';
+  const color = configured ? '#6b9e75' : '#8aa2b2';
   const label = configured ? `${rateLimit ?? ''} ✓`.trim() : 'not configured';
   return (
     <span
@@ -44,7 +44,7 @@ function ProviderChip({ name, configured, rateLimit }: ProviderChipProps): React
         fontWeight: 600,
         background: bg,
         color,
-        border: `1px solid ${configured ? '#6ee7b7' : '#e5e7eb'}`,
+        border: `1px solid ${configured ? '#6b9e75' : '#b2c8cd'}`,
       }}
     >
       {name}: {label}
@@ -87,7 +87,7 @@ export function StatusBar({ apiUrl }: StatusBarProps): React.JSX.Element {
   const health = data?.health;
   const providers = data?.providers ?? {};
   const cacheBackend = data?.cache?.backend ?? '—';
-  const statusColor = health?.status === 'ok' ? '#059669' : '#dc2626';
+  const statusColor = health?.status === 'ok' ? '#6b9e75' : '#8aa2b2';
 
   return (
     <div
@@ -95,8 +95,9 @@ export function StatusBar({ apiUrl }: StatusBarProps): React.JSX.Element {
       aria-live="polite"
       aria-label="System status bar"
       style={{
-        background: '#1e293b',
-        color: '#f1f5f9',
+        background: '#ffffff',
+        borderBottom: '1px solid #b2c8cd',
+        color: '#101912',
         padding: '10px 20px',
         display: 'flex',
         flexWrap: 'wrap',
@@ -107,7 +108,7 @@ export function StatusBar({ apiUrl }: StatusBarProps): React.JSX.Element {
       }}
     >
       {error ? (
-        <span style={{ color: '#fca5a5' }}>⚠ Backend unreachable: {error}</span>
+        <span style={{ color: '#8aa2b2' }}>⚠ Backend unreachable: {error}</span>
       ) : (
         <>
           <span>
@@ -120,14 +121,14 @@ export function StatusBar({ apiUrl }: StatusBarProps): React.JSX.Element {
               ? ` · up ${Math.floor(health.uptime)}s`
               : ''}
           </span>
-          <span style={{ color: '#94a3b8' }}>|</span>
+          <span style={{ color: '#b2c8cd' }}>|</span>
           <span>
             Redis:{' '}
-            <strong style={{ color: cacheBackend === 'redis' ? '#34d399' : '#fbbf24' }}>
+            <strong style={{ color: cacheBackend === 'redis' ? '#6b9e75' : '#8aa2b2' }}>
               {cacheBackend === 'redis' ? 'connected' : 'memory fallback'}
             </strong>
           </span>
-          <span style={{ color: '#94a3b8' }}>|</span>
+          <span style={{ color: '#b2c8cd' }}>|</span>
           <span style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
             {(['dexScreener', 'birdeye', 'goplus'] as const).map((p) => (
               <ProviderChip

@@ -26,24 +26,25 @@ export interface ScenarioAttempt {
 }
 
 export const cyberCard: React.CSSProperties = {
-  background: '#130c24',
-  border: '1px solid #281a49',
+  background: '#ffffff',
+  border: '1px solid #b2c8cd',
   borderRadius: 12,
   padding: 20,
+  boxShadow: '0 1px 3px rgba(16, 25, 18, 0.05)',
 };
 
 export const cyberTitle: React.CSSProperties = {
   fontSize: 12,
   fontWeight: 800,
-  color: '#c4b5fd',
+  color: '#101912',
   letterSpacing: '0.06em',
   marginBottom: 12,
 };
 
 export const cyberInput: React.CSSProperties = {
-  background: '#0a0614',
-  color: '#ffffff',
-  border: '1px solid #301f57',
+  background: '#f6f9f6',
+  color: '#101912',
+  border: '1px solid #b2c8cd',
   borderRadius: 8,
   padding: '8px 12px',
   fontSize: 13,
@@ -51,9 +52,9 @@ export const cyberInput: React.CSSProperties = {
 };
 
 export const cyberSelect: React.CSSProperties = {
-  background: '#1c1236',
-  color: '#ffffff',
-  border: '1px solid #3d286d',
+  background: '#ffffff',
+  color: '#101912',
+  border: '1px solid #b2c8cd',
   borderRadius: 8,
   padding: '8px 14px',
   minHeight: 44,
@@ -61,9 +62,9 @@ export const cyberSelect: React.CSSProperties = {
 };
 
 export const cyberSampleBtn: React.CSSProperties = {
-  background: '#1c1236',
-  color: '#c4b5fd',
-  border: '1px solid #36225e',
+  background: '#f6f9f6',
+  color: '#101912',
+  border: '1px solid #b2c8cd',
   borderRadius: 6,
   padding: '6px 12px',
   fontSize: 11,
@@ -73,15 +74,16 @@ export const cyberSampleBtn: React.CSSProperties = {
 
 export const resBox: React.CSSProperties = {
   marginTop: 12,
-  background: '#0c0717',
-  border: '1px solid #261747',
+  background: '#f6f9f6',
+  border: '1px solid #b2c8cd',
   borderRadius: 8,
   padding: 12,
+  color: '#101912',
 };
 
 export const statBox: React.CSSProperties = {
-  background: '#1c1236',
-  border: '1px solid #321e5c',
+  background: '#f6f9f6',
+  border: '1px solid #b2c8cd',
   borderRadius: 8,
   padding: '8px 14px',
   display: 'flex',
@@ -89,9 +91,9 @@ export const statBox: React.CSSProperties = {
 };
 
 export const pillSuccess: React.CSSProperties = {
-  background: 'rgba(16, 185, 129, 0.15)',
-  color: '#34d399',
-  border: '1px solid #10b981',
+  background: 'rgba(107, 158, 117, 0.15)',
+  color: '#6b9e75',
+  border: '1px solid #6b9e75',
   borderRadius: 999,
   padding: '1px 8px',
   fontSize: 10,
@@ -99,9 +101,9 @@ export const pillSuccess: React.CSSProperties = {
 };
 
 export const pillWarn: React.CSSProperties = {
-  background: 'rgba(245, 158, 11, 0.15)',
-  color: '#fbbf24',
-  border: '1px solid #f59e0b',
+  background: 'rgba(178, 200, 205, 0.25)',
+  color: '#8aa2b2',
+  border: '1px solid #8aa2b2',
   borderRadius: 999,
   padding: '1px 8px',
   fontSize: 10,
@@ -112,18 +114,18 @@ export const textareaStyle: React.CSSProperties = {
   width: '100%',
   fontFamily: 'monospace',
   fontSize: 12,
-  background: '#0a0614',
-  color: '#e2e8f0',
-  border: '1px solid #301f57',
+  background: '#f6f9f6',
+  color: '#101912',
+  border: '1px solid #b2c8cd',
   borderRadius: 8,
   padding: 8,
   boxSizing: 'border-box',
 };
 
 export const greenBadge: React.CSSProperties = {
-  background: 'rgba(16, 185, 129, 0.15)',
-  color: '#34d399',
-  border: '1px solid #10b981',
+  background: 'rgba(107, 158, 117, 0.15)',
+  color: '#6b9e75',
+  border: '1px solid #6b9e75',
   borderRadius: 999,
   padding: '1px 8px',
   fontSize: 11,
@@ -131,9 +133,9 @@ export const greenBadge: React.CSSProperties = {
 };
 
 export const redBadge: React.CSSProperties = {
-  background: 'rgba(239, 68, 68, 0.15)',
-  color: '#f87171',
-  border: '1px solid #ef4444',
+  background: 'rgba(138, 162, 178, 0.2)',
+  color: '#8aa2b2',
+  border: '1px solid #8aa2b2',
   borderRadius: 999,
   padding: '1px 8px',
   fontSize: 11,
@@ -141,22 +143,22 @@ export const redBadge: React.CSSProperties = {
 };
 
 export const quarantineRow: React.CSSProperties = {
-  background: '#0c0717',
-  borderLeft: '3px solid #ef4444',
+  background: '#f6f9f6',
+  borderLeft: '3px solid #8aa2b2',
   padding: '5px 10px',
   fontSize: 12,
   fontFamily: 'monospace',
-  color: '#cbd5e1',
+  color: '#101912',
   marginBottom: 3,
   borderRadius: '0 4px 4px 0',
 };
 
 export const alertBox: React.CSSProperties = {
-  background: 'rgba(239, 68, 68, 0.15)',
-  border: '2px solid #ef4444',
+  background: 'rgba(138, 162, 178, 0.15)',
+  border: '1px solid #8aa2b2',
   borderRadius: 8,
   padding: '10px 14px',
-  color: '#f87171',
+  color: '#101912',
   fontWeight: 800,
   fontSize: 13,
   display: 'flex',
@@ -165,12 +167,12 @@ export const alertBox: React.CSSProperties = {
 };
 
 export const eventRow: React.CSSProperties = {
-  background: '#0c0717',
-  borderLeft: '3px solid #f59e0b',
+  background: '#f6f9f6',
+  borderLeft: '3px solid #8aa2b2',
   padding: '5px 10px',
   fontSize: 12,
   fontFamily: 'monospace',
-  color: '#cbd5e1',
+  color: '#101912',
   marginBottom: 3,
   borderRadius: '0 4px 4px 0',
 };

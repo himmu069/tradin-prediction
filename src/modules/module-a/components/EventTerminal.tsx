@@ -122,41 +122,41 @@ const INITIAL_EVENTS: RadarEvent[] = [
 
 const LEVEL_STYLES: Record<EventLevel, { border: string; bg: string; text: string; badge: string }> = {
   INFO: {
-    border: '#38bdf8',
-    bg: 'rgba(56, 189, 248, 0.12)',
-    text: '#38bdf8',
+    border: '#8aa2b2',
+    bg: 'rgba(138, 162, 178, 0.15)',
+    text: '#101912',
     badge: 'INFO',
   },
   SUCCESS: {
-    border: '#34d399',
-    bg: 'rgba(52, 211, 153, 0.12)',
-    text: '#34d399',
+    border: '#6b9e75',
+    bg: 'rgba(107, 158, 117, 0.15)',
+    text: '#6b9e75',
     badge: 'PASS',
   },
   WARN: {
-    border: '#fbbf24',
-    bg: 'rgba(251, 191, 36, 0.12)',
-    text: '#fbbf24',
+    border: '#8aa2b2',
+    bg: 'rgba(178, 200, 205, 0.25)',
+    text: '#101912',
     badge: 'WARN',
   },
   CRITICAL: {
-    border: '#f87171',
-    bg: 'rgba(248, 113, 113, 0.15)',
-    text: '#f87171',
+    border: '#8aa2b2',
+    bg: 'rgba(138, 162, 178, 0.3)',
+    text: '#101912',
     badge: 'CRIT',
   },
 };
 
 const CATEGORY_COLORS: Record<EventCategory, string> = {
-  PRICE: '#38bdf8',
-  VOLATILITY: '#fb923c',
-  SANIT: '#34d399',
-  LAB: '#f472b6',
-  SELF: '#c084fc',
+  PRICE: '#6b9e75',
+  VOLATILITY: '#8aa2b2',
+  SANIT: '#6b9e75',
+  LAB: '#8aa2b2',
+  SELF: '#6b9e75',
 };
 
 /**
- * Cyber-Violet Live Event Radar Terminal.
+ * Institutional Live Event Radar Terminal.
  * Clean, spacious, high-contrast event monitor with real-time streaming and category filtering.
  */
 export function EventTerminal({ apiUrl }: EventTerminalProps): React.JSX.Element {
@@ -242,12 +242,12 @@ export function EventTerminal({ apiUrl }: EventTerminalProps): React.JSX.Element
     <section
       aria-label="Live Event Radar Terminal"
       style={{
-        background: '#0d081b',
-        borderTop: '2px solid #382463',
+        background: '#ffffff',
+        border: '1px solid #b2c8cd',
         marginTop: 24,
-        borderRadius: '12px 12px 0 0',
+        borderRadius: 12,
         overflow: 'hidden',
-        boxShadow: '0 -4px 20px rgba(0, 0, 0, 0.4)',
+        boxShadow: '0 1px 3px rgba(16, 25, 18, 0.05)',
       }}
     >
       {/* Control Bar Header */}
@@ -280,7 +280,7 @@ export function EventTerminal({ apiUrl }: EventTerminalProps): React.JSX.Element
             );
           })}
 
-          <div style={{ width: 1, height: 16, background: '#301f57', margin: '0 2px' }} />
+          <div style={{ width: 1, height: 16, background: '#b2c8cd', margin: '0 2px' }} />
 
           <button
             type="button"
@@ -315,14 +315,14 @@ export function EventTerminal({ apiUrl }: EventTerminalProps): React.JSX.Element
       {!minimized && (
         <div ref={scrollRef} role="log" aria-live="polite" style={logContainer}>
           {filteredEvents.length === 0 ? (
-            <div style={{ color: '#64748b', padding: '24px 0', textAlign: 'center', fontSize: 13 }}>
-              No live events matching the selected filter (<code style={{ color: '#c084fc' }}>{activeFilter}</code>).
+            <div style={{ color: '#8aa2b2', padding: '24px 0', textAlign: 'center', fontSize: 13 }}>
+              No live events matching the selected filter (<code style={{ color: '#6b9e75' }}>{activeFilter}</code>).
             </div>
           ) : (
             filteredEvents.map((e, idx) => {
               const level = (e.level ?? 'INFO').toUpperCase() as EventLevel;
               const lvlStyle = LEVEL_STYLES[level] ?? LEVEL_STYLES.INFO;
-              const catColor = CATEGORY_COLORS[e.category] ?? '#a78bfa';
+              const catColor = CATEGORY_COLORS[e.category] ?? '#6b9e75';
               const timeString = formatEventTime(e.timestamp);
 
               return (
@@ -334,14 +334,14 @@ export function EventTerminal({ apiUrl }: EventTerminalProps): React.JSX.Element
                     gap: 10,
                     padding: '6px 12px',
                     borderRadius: 6,
-                    background: idx % 2 === 0 ? 'rgba(255, 255, 255, 0.025)' : 'transparent',
+                    background: idx % 2 === 0 ? '#f6f9f6' : '#ffffff',
                     borderLeft: `3px solid ${lvlStyle.border}`,
                     marginBottom: 4,
                     transition: 'background 0.15s ease',
                   }}
                 >
                   {/* Timestamp */}
-                  <span style={{ color: '#64748b', fontSize: 11, fontFamily: 'monospace', minWidth: 68 }}>
+                  <span style={{ color: '#8aa2b2', fontSize: 11, fontFamily: 'monospace', minWidth: 68 }}>
                     [{timeString}]
                   </span>
 
@@ -350,7 +350,7 @@ export function EventTerminal({ apiUrl }: EventTerminalProps): React.JSX.Element
                     style={{
                       background: lvlStyle.bg,
                       color: lvlStyle.text,
-                      border: `1px solid ${lvlStyle.border}40`,
+                      border: `1px solid ${lvlStyle.border}`,
                       borderRadius: 4,
                       padding: '1px 6px',
                       fontSize: 10,
@@ -364,9 +364,9 @@ export function EventTerminal({ apiUrl }: EventTerminalProps): React.JSX.Element
                   {/* Category Pill */}
                   <span
                     style={{
-                      background: '#1c1236',
+                      background: '#f6f9f6',
                       color: catColor,
-                      border: `1px solid ${catColor}40`,
+                      border: `1px solid #b2c8cd`,
                       borderRadius: 4,
                       padding: '1px 6px',
                       fontSize: 10,
@@ -381,7 +381,7 @@ export function EventTerminal({ apiUrl }: EventTerminalProps): React.JSX.Element
                   {e.source && (
                     <span
                       style={{
-                        color: '#94a3b8',
+                        color: '#8aa2b2',
                         fontSize: 11,
                         fontWeight: 600,
                         flexShrink: 0,
@@ -394,11 +394,11 @@ export function EventTerminal({ apiUrl }: EventTerminalProps): React.JSX.Element
                   {/* Event Message */}
                   <span
                     style={{
-                      color: '#e2e8f0',
+                      color: '#101912',
                       fontSize: 12,
                       wordBreak: 'break-word',
                       flex: 1,
-                      fontFamily: '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Inter", sans-serif',
+                      fontFamily: 'inherit',
                     }}
                   >
                     {e.message}
@@ -424,12 +424,12 @@ function formatEventTime(isoString: string): string {
 }
 
 const ctrlBar: React.CSSProperties = {
-  background: '#150d2c',
+  background: '#f6f9f6',
   padding: '8px 18px',
   display: 'flex',
   justifyContent: 'space-between',
   alignItems: 'center',
-  borderBottom: '1px solid #281a49',
+  borderBottom: '1px solid #b2c8cd',
   flexWrap: 'wrap',
   gap: 8,
 };
@@ -438,30 +438,28 @@ const liveBeacon: React.CSSProperties = {
   width: 8,
   height: 8,
   borderRadius: '50%',
-  background: '#10b981',
-  boxShadow: '0 0 10px #10b981',
+  background: '#6b9e75',
 };
 
 const pausedBeacon: React.CSSProperties = {
   width: 8,
   height: 8,
   borderRadius: '50%',
-  background: '#f59e0b',
-  boxShadow: '0 0 10px #f59e0b',
+  background: '#8aa2b2',
 };
 
 const headText: React.CSSProperties = {
   margin: 0,
   fontSize: 12,
   fontWeight: 800,
-  color: '#ffffff',
+  color: '#101912',
   letterSpacing: '0.08em',
 };
 
 const countPill: React.CSSProperties = {
-  background: '#28174d',
-  color: '#c084fc',
-  border: '1px solid #6b21a8',
+  background: '#ffffff',
+  color: '#101912',
+  border: '1px solid #b2c8cd',
   borderRadius: 999,
   padding: '2px 9px',
   fontSize: 11,
@@ -469,9 +467,9 @@ const countPill: React.CSSProperties = {
 };
 
 const pausedBadge: React.CSSProperties = {
-  background: 'rgba(245, 158, 11, 0.2)',
-  color: '#fbbf24',
-  border: '1px solid #f59e0b',
+  background: 'rgba(138, 162, 178, 0.2)',
+  color: '#101912',
+  border: '1px solid #8aa2b2',
   borderRadius: 4,
   padding: '1px 6px',
   fontSize: 10,
@@ -479,9 +477,9 @@ const pausedBadge: React.CSSProperties = {
 };
 
 const pill: React.CSSProperties = {
-  background: '#1e133c',
-  color: '#94a3b8',
-  border: '1px solid #31215a',
+  background: '#ffffff',
+  color: '#101912',
+  border: '1px solid #b2c8cd',
   borderRadius: 6,
   padding: '4px 10px',
   fontSize: 11,
@@ -491,22 +489,21 @@ const pill: React.CSSProperties = {
 };
 
 const activePill: React.CSSProperties = {
-  background: '#7c3aed',
+  background: '#6b9e75',
   color: '#ffffff',
-  border: '1px solid #a855f7',
+  border: '1px solid #6b9e75',
   borderRadius: 6,
   padding: '4px 10px',
   fontSize: 11,
   fontWeight: 700,
   cursor: 'pointer',
-  boxShadow: '0 0 12px rgba(124, 58, 237, 0.5)',
   transition: 'all 0.15s ease',
 };
 
 const auxBtn: React.CSSProperties = {
-  background: '#180f33',
-  border: '1px solid #3d296e',
-  color: '#c4b5fd',
+  background: '#ffffff',
+  border: '1px solid #b2c8cd',
+  color: '#101912',
   borderRadius: 6,
   padding: '4px 10px',
   fontSize: 11,
@@ -517,8 +514,8 @@ const auxBtn: React.CSSProperties = {
 
 const toggleBtn: React.CSSProperties = {
   background: 'none',
-  border: '1px solid #3d296e',
-  color: '#c4b5fd',
+  border: '1px solid #b2c8cd',
+  color: '#101912',
   borderRadius: 6,
   padding: '4px 10px',
   fontSize: 11,
@@ -533,5 +530,5 @@ const logContainer: React.CSSProperties = {
   fontFamily: 'monospace',
   fontSize: 12,
   lineHeight: 1.5,
-  background: '#0a0614',
+  background: '#f6f9f6',
 };

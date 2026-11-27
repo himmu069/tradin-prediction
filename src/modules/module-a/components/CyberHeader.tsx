@@ -9,7 +9,7 @@ export interface CyberHeaderProps {
 }
 
 /**
- * Main application Cyber-Violet terminal header.
+ * Main application institutional terminal header.
  *
  * @param props - Header props
  * @returns React element
@@ -25,8 +25,8 @@ export function CyberHeader({
   return (
     <header
       style={{
-        background: '#120b22',
-        borderBottom: '1px solid #261647',
+        background: '#ffffff',
+        borderBottom: '1px solid #b2c8cd',
         padding: '16px 24px',
         display: 'flex',
         flexWrap: 'wrap',
@@ -42,15 +42,14 @@ export function CyberHeader({
             width: 44,
             height: 44,
             borderRadius: 10,
-            background: 'linear-gradient(135deg, #a855f7 0%, #6366f1 100%)',
+            background: '#6b9e75',
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'center',
             color: '#ffffff',
             fontSize: 22,
             fontWeight: 800,
-            boxShadow: '0 0 20px rgba(168, 85, 247, 0.45)',
-            border: '1px solid #c084fc',
+            border: '1px solid #6b9e75',
             flexShrink: 0,
           }}
         >
@@ -62,7 +61,7 @@ export function CyberHeader({
               style={{
                 fontSize: 20,
                 fontWeight: 800,
-                color: '#ffffff',
+                color: '#101912',
                 margin: 0,
                 letterSpacing: '-0.02em',
               }}
@@ -71,9 +70,9 @@ export function CyberHeader({
             </h1>
             <span
               style={{
-                background: '#241348',
-                color: '#d8b4fe',
-                border: '1px solid #7e22ce',
+                background: '#f6f9f6',
+                color: '#101912',
+                border: '1px solid #b2c8cd',
                 borderRadius: 4,
                 padding: '2px 8px',
                 fontSize: 10,
@@ -81,10 +80,10 @@ export function CyberHeader({
                 letterSpacing: '0.08em',
               }}
             >
-              CYBER-VIOLET TERMINAL
+              INSTITUTIONAL TERMINAL
             </span>
           </div>
-          <p style={{ margin: '4px 0 0', color: '#94a3b8', fontSize: 13 }}>
+          <p style={{ margin: '4px 0 0', color: '#8aa2b2', fontSize: 13 }}>
             Intelligent Blockchain Trading and Wallet Analytics Platform
           </p>
         </div>
@@ -95,9 +94,9 @@ export function CyberHeader({
         <HonestLegend />
         <div
           style={{
-            background: 'rgba(16, 185, 129, 0.1)',
-            border: '1px solid rgba(16, 185, 129, 0.3)',
-            color: isHealthy ? '#34d399' : '#f87171',
+            background: isHealthy ? 'rgba(107, 158, 117, 0.15)' : 'rgba(138, 162, 178, 0.2)',
+            border: '1px solid #b2c8cd',
+            color: '#101912',
             borderRadius: 999,
             padding: '6px 14px',
             fontSize: 12,
@@ -112,8 +111,7 @@ export function CyberHeader({
               width: 7,
               height: 7,
               borderRadius: '50%',
-              background: isHealthy ? '#10b981' : '#ef4444',
-              boxShadow: isHealthy ? '0 0 8px #10b981' : '0 0 8px #ef4444',
+              background: isHealthy ? '#6b9e75' : '#8aa2b2',
             }}
           />
           Node {isHealthy ? 'Active' : 'Degraded'} · up {Math.floor(uptimeSeconds)}s
@@ -123,9 +121,9 @@ export function CyberHeader({
           type="button"
           onClick={onToggleTerminal}
           style={{
-            background: 'rgba(139, 92, 246, 0.15)',
-            border: '1px solid #7c3aed',
-            color: '#ddd6fe',
+            background: '#f6f9f6',
+            border: '1px solid #b2c8cd',
+            color: '#101912',
             borderRadius: 999,
             padding: '6px 16px',
             fontSize: 12,
@@ -143,7 +141,7 @@ export function CyberHeader({
           {eventCount > 0 && (
             <span
               style={{
-                background: '#a855f7',
+                background: '#6b9e75',
                 color: '#ffffff',
                 borderRadius: 999,
                 padding: '1px 7px',

@@ -31,7 +31,7 @@ interface QuarantineResponse {
 }
 
 /**
- * Tab 2 — Data Sanitation (Cyber-Violet Terminal Design).
+ * Tab 2 — Data Sanitation (Institutional Terminal Design).
  *
  * @param props - Component properties
  * @returns React element
@@ -164,7 +164,7 @@ export function Tab2Sanitation({ apiUrl }: Tab2Props): React.JSX.Element {
       {liveResult && (
         <section style={cyberCard}>
           <div style={cyberTitle}>LIVE DEX SCREENER SANITATION AUDIT</div>
-          <p style={{ margin: 0, fontSize: 13, color: '#34d399' }}>
+          <p style={{ margin: 0, fontSize: 13, color: '#6b9e75' }}>
             ✓ {liveResult.accepted} valid pairs accepted, {liveResult.quarantined} malformed pairs
             quarantined.
           </p>
@@ -179,7 +179,7 @@ export function Tab2Sanitation({ apiUrl }: Tab2Props): React.JSX.Element {
           <div style={{ maxHeight: 120, overflowY: 'auto' }}>
             {quarantine.records.map((r, i) => (
               <div key={i} style={quarantineRow}>
-                <span style={{ color: '#c084fc' }}>[{r.source ?? 'quarantine'}]</span>{' '}
+                <span style={{ color: '#8aa2b2' }}>[{r.source ?? 'quarantine'}]</span>{' '}
                 {r.reason ?? 'Failed schema check'}
               </div>
             ))}

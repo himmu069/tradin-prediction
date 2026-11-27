@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { Btn } from '../Btn';
 import { cyberCard, cyberTitle, cyberInput, cyberSelect, greenBadge, redBadge } from '../cyberStyles';
 import { HonestBadge } from '../HonestBadge';
+import { TextScramble } from '@/components/motion-primitives/text-scramble';
 
 export interface GoPlusSecuritySectionProps {
   apiUrl: string;
@@ -184,9 +185,9 @@ export function GoPlusSecuritySection({ apiUrl }: GoPlusSecuritySectionProps): R
             type="button"
             onClick={(): void => handleSelectPreset(preset)}
             style={{
-              background: chain === preset.chain && address === preset.address ? '#2e1957' : '#150c2a',
-              border: `1px solid ${chain === preset.chain && address === preset.address ? '#a78bfa' : '#301f57'}`,
-              color: '#c4b5fd',
+              background: chain === preset.chain && address === preset.address ? '#6b9e75' : '#f6f9f6',
+              border: `1px solid ${chain === preset.chain && address === preset.address ? '#6b9e75' : '#b2c8cd'}`,
+              color: chain === preset.chain && address === preset.address ? '#ffffff' : '#101912',
               borderRadius: 6,
               padding: '4px 10px',
               fontSize: 11,
@@ -202,21 +203,21 @@ export function GoPlusSecuritySection({ apiUrl }: GoPlusSecuritySectionProps): R
 
       <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', alignItems: 'flex-end', marginBottom: 14 }}>
         <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
-          <label style={{ fontSize: 11, color: '#94a3b8', fontWeight: 700 }}>CHAIN NETWORK</label>
+          <label style={{ fontSize: 11, color: '#8aa2b2', fontWeight: 700 }}>CHAIN NETWORK</label>
           <select
             value={chain}
             onChange={(e): void => handleChainChange(e.target.value)}
             style={{ ...cyberSelect, minWidth: 180 }}
             aria-label="Select chain"
           >
-            <option value="1" style={{ background: '#1c1236' }}>Ethereum (Chain ID: 1)</option>
-            <option value="56" style={{ background: '#1c1236' }}>BNB Smart Chain (BSC)</option>
-            <option value="solana" style={{ background: '#1c1236' }}>Solana (SPL)</option>
+            <option value="1" style={{ background: '#ffffff', color: '#101912' }}>Ethereum (Chain ID: 1)</option>
+            <option value="56" style={{ background: '#ffffff', color: '#101912' }}>BNB Smart Chain (BSC)</option>
+            <option value="solana" style={{ background: '#ffffff', color: '#101912' }}>Solana (SPL)</option>
           </select>
         </div>
 
         <div style={{ display: 'flex', flexDirection: 'column', gap: 4, flex: 1, minWidth: 260 }}>
-          <label style={{ fontSize: 11, color: '#94a3b8', fontWeight: 700 }}>CONTRACT / TOKEN ADDRESS</label>
+          <label style={{ fontSize: 11, color: '#8aa2b2', fontWeight: 700 }}>CONTRACT / TOKEN ADDRESS</label>
           <input
             type="text"
             value={address}
@@ -236,12 +237,18 @@ export function GoPlusSecuritySection({ apiUrl }: GoPlusSecuritySectionProps): R
         <div style={resultBox}>
           <div style={{ display: 'flex', gap: 8, alignItems: 'center', marginBottom: 12, flexWrap: 'wrap' }}>
             <span style={result.isHoneypot ? redBadge : greenBadge}>
-              {result.isHoneypot ? '🚨 HONEYPOT' : '✓ SAFE CONTRACT'}
+              <TextScramble key={`${result.address}-${result.isHoneypot}`} trigger={true} duration={0.8} speed={0.03} as="span">
+                {result.isHoneypot ? '🚨 HONEYPOT' : '✓ SAFE CONTRACT'}
+              </TextScramble>
             </span>
-            <span style={riskPill(result.riskLevel)}>{result.riskLevel} RISK</span>
+            <span style={riskPill(result.riskLevel)}>
+              <TextScramble key={`${result.address}-${result.riskLevel}`} trigger={true} duration={0.8} speed={0.03} as="span">
+                {`${result.riskLevel} RISK`}
+              </TextScramble>
+            </span>
             <span style={sourcePill}>{result.source}</span>
             {result.tokenSymbol && (
-              <span style={{ fontSize: 12, fontWeight: 700, color: '#f1f5f9', marginLeft: 'auto' }}>
+              <span style={{ fontSize: 12, fontWeight: 700, color: '#101912', marginLeft: 'auto' }}>
                 {result.tokenName ? `${result.tokenName} (${result.tokenSymbol})` : result.tokenSymbol}
               </span>
             )}
@@ -249,39 +256,39 @@ export function GoPlusSecuritySection({ apiUrl }: GoPlusSecuritySectionProps): R
 
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: 8, marginBottom: 12 }}>
             <div style={statItem}>
-              <span style={{ color: '#94a3b8', fontSize: 11 }}>Buy Tax</span>
-              <span style={{ color: result.buyTax > 10 ? '#f87171' : '#34d399', fontWeight: 700, fontSize: 14 }}>
+              <span style={{ color: '#8aa2b2', fontSize: 11 }}>Buy Tax</span>
+              <span style={{ color: result.buyTax > 10 ? '#8aa2b2' : '#6b9e75', fontWeight: 700, fontSize: 14 }}>
                 {result.buyTax.toFixed(2)}%
               </span>
             </div>
             <div style={statItem}>
-              <span style={{ color: '#94a3b8', fontSize: 11 }}>Sell Tax</span>
-              <span style={{ color: result.sellTax > 10 ? '#f87171' : '#34d399', fontWeight: 700, fontSize: 14 }}>
+              <span style={{ color: '#8aa2b2', fontSize: 11 }}>Sell Tax</span>
+              <span style={{ color: result.sellTax > 10 ? '#8aa2b2' : '#6b9e75', fontWeight: 700, fontSize: 14 }}>
                 {result.sellTax.toFixed(2)}%
               </span>
             </div>
             <div style={statItem}>
-              <span style={{ color: '#94a3b8', fontSize: 11 }}>Contract Open Source</span>
-              <span style={{ color: result.isOpenSource ? '#34d399' : '#f87171', fontWeight: 700, fontSize: 14 }}>
+              <span style={{ color: '#8aa2b2', fontSize: 11 }}>Contract Open Source</span>
+              <span style={{ color: result.isOpenSource ? '#6b9e75' : '#8aa2b2', fontWeight: 700, fontSize: 14 }}>
                 {result.isOpenSource ? 'YES' : 'NO'}
               </span>
             </div>
             <div style={statItem}>
-              <span style={{ color: '#94a3b8', fontSize: 11 }}>Network</span>
-              <span style={{ fontWeight: 600, fontSize: 13, color: '#cbd5e1' }}>{result.chain}</span>
+              <span style={{ color: '#8aa2b2', fontSize: 11 }}>Network</span>
+              <span style={{ fontWeight: 600, fontSize: 13, color: '#101912' }}>{result.chain}</span>
             </div>
             {result.holderCount && (
               <div style={statItem}>
-                <span style={{ color: '#94a3b8', fontSize: 11 }}>Tracked Holders</span>
-                <span style={{ fontWeight: 600, fontSize: 13, color: '#38bdf8' }}>
+                <span style={{ color: '#8aa2b2', fontSize: 11 }}>Tracked Holders</span>
+                <span style={{ fontWeight: 600, fontSize: 13, color: '#101912' }}>
                   {parseInt(result.holderCount, 10).toLocaleString()}
                 </span>
               </div>
             )}
             {result.isMintable !== undefined && (
               <div style={statItem}>
-                <span style={{ color: '#94a3b8', fontSize: 11 }}>Mint Authority</span>
-                <span style={{ color: result.isMintable ? '#f59e0b' : '#34d399', fontWeight: 700, fontSize: 14 }}>
+                <span style={{ color: '#8aa2b2', fontSize: 11 }}>Mint Authority</span>
+                <span style={{ color: result.isMintable ? '#8aa2b2' : '#6b9e75', fontWeight: 700, fontSize: 14 }}>
                   {result.isMintable ? 'MINTABLE' : 'FIXED SUPPLY'}
                 </span>
               </div>
@@ -289,8 +296,8 @@ export function GoPlusSecuritySection({ apiUrl }: GoPlusSecuritySectionProps): R
           </div>
 
           {result.threatFlags.length > 0 && (
-            <div style={{ marginTop: 10, borderTop: '1px solid #20133b', paddingTop: 10 }}>
-              <div style={{ fontSize: 11, color: '#94a3b8', fontWeight: 700, marginBottom: 6 }}>
+            <div style={{ marginTop: 10, borderTop: '1px solid #b2c8cd', paddingTop: 10 }}>
+              <div style={{ fontSize: 11, color: '#8aa2b2', fontWeight: 700, marginBottom: 6 }}>
                 DETECTED THREAT & PERMISSION FLAGS:
               </div>
               <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
@@ -303,8 +310,12 @@ export function GoPlusSecuritySection({ apiUrl }: GoPlusSecuritySectionProps): R
             </div>
           )}
 
-          <div style={{ fontSize: 11, color: '#64748b', marginTop: 12 }}>
-            Audited address: <code style={{ color: '#a78bfa' }}>{result.address}</code> · {new Date(result.timestamp).toLocaleTimeString()}
+          <div style={{ fontSize: 11, color: '#8aa2b2', marginTop: 12 }}>
+            Audited address: <code style={{ color: '#6b9e75' }}>
+              <TextScramble key={result.address} trigger={true} duration={0.8} speed={0.03} as="span">
+                {result.address}
+              </TextScramble>
+            </code> · {new Date(result.timestamp).toLocaleTimeString()}
           </div>
         </div>
       )}
@@ -313,9 +324,9 @@ export function GoPlusSecuritySection({ apiUrl }: GoPlusSecuritySectionProps): R
 }
 
 const riskPill = (l: 'CRITICAL' | 'LOW'): React.CSSProperties => ({
-  background: l === 'CRITICAL' ? 'rgba(239,68,68,0.15)' : 'rgba(16,185,129,0.15)',
-  color: l === 'CRITICAL' ? '#f87171' : '#34d399',
-  border: `1px solid ${l === 'CRITICAL' ? '#ef4444' : '#10b981'}`,
+  background: l === 'CRITICAL' ? 'rgba(138,162,178,0.2)' : 'rgba(107,158,117,0.15)',
+  color: l === 'CRITICAL' ? '#8aa2b2' : '#6b9e75',
+  border: `1px solid ${l === 'CRITICAL' ? '#8aa2b2' : '#6b9e75'}`,
   borderRadius: 999,
   padding: '2px 10px',
   fontSize: 11,
@@ -323,9 +334,9 @@ const riskPill = (l: 'CRITICAL' | 'LOW'): React.CSSProperties => ({
 });
 
 const sourcePill: React.CSSProperties = {
-  background: '#1c1236',
-  color: '#a78bfa',
-  border: '1px solid #3d286d',
+  background: '#f6f9f6',
+  color: '#8aa2b2',
+  border: '1px solid #b2c8cd',
   borderRadius: 999,
   padding: '2px 10px',
   fontSize: 11,
@@ -334,25 +345,25 @@ const sourcePill: React.CSSProperties = {
 
 const resultBox: React.CSSProperties = {
   marginTop: 4,
-  background: '#0c0717',
-  border: '1px solid #261747',
+  background: '#f6f9f6',
+  border: '1px solid #b2c8cd',
   borderRadius: 8,
   padding: 14,
 };
 
 const errorBox: React.CSSProperties = {
-  background: 'rgba(239,68,68,0.12)',
-  border: '1px solid #ef4444',
+  background: 'rgba(138,162,178,0.15)',
+  border: '1px solid #8aa2b2',
   borderRadius: 8,
   padding: '10px 14px',
-  color: '#f87171',
+  color: '#101912',
   fontSize: 13,
   fontWeight: 700,
 };
 
 const statItem: React.CSSProperties = {
-  background: '#120b22',
-  border: '1px solid #261747',
+  background: '#ffffff',
+  border: '1px solid #b2c8cd',
   borderRadius: 6,
   padding: '8px 12px',
   display: 'flex',

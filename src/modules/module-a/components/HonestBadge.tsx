@@ -10,19 +10,19 @@ export interface HonestBadgeProps {
 
 const BADGE_STYLES: Record<HonestBadgeType, { bg: string; text: string; border: string }> = {
   LIVE: {
-    bg: 'rgba(16, 185, 129, 0.15)',
-    text: '#10b981',
-    border: 'rgba(16, 185, 129, 0.35)',
+    bg: 'rgba(107, 158, 117, 0.15)',
+    text: '#6b9e75',
+    border: 'rgba(107, 158, 117, 0.35)',
   },
   INTERNAL: {
-    bg: 'rgba(59, 130, 246, 0.15)',
-    text: '#60a5fa',
-    border: 'rgba(59, 130, 246, 0.35)',
+    bg: 'rgba(178, 200, 205, 0.25)',
+    text: '#101912',
+    border: '#b2c8cd',
   },
   SIMULATED: {
-    bg: 'rgba(245, 158, 11, 0.15)',
-    text: '#fbbf24',
-    border: 'rgba(245, 158, 11, 0.35)',
+    bg: 'rgba(138, 162, 178, 0.2)',
+    text: '#8aa2b2',
+    border: 'rgba(138, 162, 178, 0.4)',
   },
 };
 
@@ -77,13 +77,13 @@ export function HonestLegend(): React.JSX.Element {
         alignItems: 'center',
         gap: 12,
         padding: '4px 10px',
-        background: '#150d28',
-        border: '1px solid #281a49',
+        background: '#ffffff',
+        border: '1px solid #b2c8cd',
         borderRadius: 6,
         fontSize: 11,
       }}
     >
-      <span style={{ color: '#94a3b8', fontWeight: 600 }}>Data Provenance:</span>
+      <span style={{ color: '#8aa2b2', fontWeight: 600 }}>Data Provenance:</span>
       <HonestBadge type="LIVE" source="External API" />
       <HonestBadge type="INTERNAL" source="Backend State" />
       <HonestBadge type="SIMULATED" source="Chaos/Preset" />
