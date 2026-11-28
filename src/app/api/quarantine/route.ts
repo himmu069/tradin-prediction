@@ -6,6 +6,8 @@ import {
   getQuarantineLogs,
 } from "@/lib/db";
 
+export const dynamic = "force-dynamic";
+
 export async function GET(req: NextRequest): Promise<NextResponse> {
   try {
     const { searchParams } = new URL(req.url);
@@ -24,14 +26,19 @@ export async function GET(req: NextRequest): Promise<NextResponse> {
       timestamp: Date.parse(row.created_at) || Date.now(),
     }));
 
-    return NextResponse.json({
-      records,
-      stats: {
-        totalQuarantined,
-        lastQuarantineTimestamp: records[0]?.timestamp ?? null,
-        activeQuarantineVault: "SQLite Quarantine Vault (node:sqlite)",
+    return NextResponse.json(
+      {
+        records,
+        stats: {
+          totalQuarantined,
+          lastQuarantineTimestamp: records[0]?.timestamp ?? null,
+          activeQuarantineVault: "SQLite Quarantine Vault (node:sqlite)",
+        },
       },
-    });
+      {
+        headers: { "Cache-Control": "no-store, no-cache, must-revalidate, max-age=0" },
+      }
+    );
   } catch (err) {
     return NextResponse.json(
       {

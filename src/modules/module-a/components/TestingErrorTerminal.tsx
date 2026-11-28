@@ -135,12 +135,17 @@ export function TestingErrorTerminal({
       if (!active) return;
       await fetchDiag();
     };
+    const handleRefresh = () => {
+      if (active) void fetchDiag();
+    };
     void load();
+    window.addEventListener("chainscope:diagnostics-refresh", handleRefresh);
     const id = setInterval(() => {
       if (active) void fetchDiag();
     }, 10000);
     return () => {
       active = false;
+      window.removeEventListener("chainscope:diagnostics-refresh", handleRefresh);
       clearInterval(id);
     };
   }, [fetchDiag]);

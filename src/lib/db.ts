@@ -176,22 +176,46 @@ export function createDatabase(dbPath?: string): DatabaseSync {
   return db;
 }
 
+function checkpointWalQuietly(db: DatabaseSync): void {
+  try {
+    const targetPath = resolveDatabasePath();
+    if (targetPath !== ":memory:") {
+      db.exec("PRAGMA wal_checkpoint(PASSIVE);");
+    }
+  } catch {
+    // Non-fatal if another reader holds a temporary lock; commit already succeeded
+  }
+}
+
 /**
  * Returns the process-wide SQLite singleton backed by `./data/chainscope.db`.
  */
 export function getDb(): DatabaseSync {
   const targetPath = resolveDatabasePath();
-  if (!globalThis.__chainscopeDb || globalThis.__chainscopeDbPath !== targetPath) {
-    if (globalThis.__chainscopeDb) {
+  if (globalThis.__chainscopeDb && globalThis.__chainscopeDbPath === targetPath) {
+    try {
+      globalThis.__chainscopeDb.prepare("SELECT 1").get();
+      return globalThis.__chainscopeDb;
+    } catch {
+      // Handle closed or stale connection after HMR/reload by reopening
       try {
         globalThis.__chainscopeDb.close();
       } catch {
-        // Ignore close error on path swap
+        // Ignore close error
       }
+      globalThis.__chainscopeDb = undefined;
     }
-    globalThis.__chainscopeDb = createDatabase(targetPath);
-    globalThis.__chainscopeDbPath = targetPath;
   }
+
+  if (globalThis.__chainscopeDb) {
+    try {
+      globalThis.__chainscopeDb.close();
+    } catch {
+      // Ignore close error on path swap
+    }
+  }
+  globalThis.__chainscopeDb = createDatabase(targetPath);
+  globalThis.__chainscopeDbPath = targetPath;
   return globalThis.__chainscopeDb;
 }
 
@@ -425,10 +449,18 @@ export function insertQuarantineLog(
       "INSERT INTO quarantine_logs (raw_payload, reason, created_at) VALUES (?, ?, ?)"
     )
     .run(serialized, reason, createdAt);
+  if (Number(res.changes) !== 1) {
+    throw new Error("SQLite INSERT into quarantine_logs affected 0 rows");
+  }
   const insertedId = Number(res.lastInsertRowid);
-  return db
+  const row = db
     .prepare("SELECT id, raw_payload, reason, created_at FROM quarantine_logs WHERE id = ?")
-    .get(insertedId) as unknown as QuarantineLogRow;
+    .get(insertedId) as unknown as QuarantineLogRow | undefined;
+  if (!row) {
+    throw new Error(`SQLite failed to read back inserted quarantine_logs row #${insertedId}`);
+  }
+  checkpointWalQuietly(db);
+  return row;
 }
 
 export function getQuarantineLogs(
@@ -452,11 +484,13 @@ export function countQuarantineLogs(db: DatabaseSync = getDb()): number {
 
 export function deleteQuarantineLog(id: number, db: DatabaseSync = getDb()): number {
   const res = db.prepare("DELETE FROM quarantine_logs WHERE id = ?").run(id);
+  checkpointWalQuietly(db);
   return Number(res.changes);
 }
 
 export function clearQuarantineLogs(db: DatabaseSync = getDb()): number {
   const res = db.prepare("DELETE FROM quarantine_logs").run();
+  checkpointWalQuietly(db);
   return Number(res.changes);
 }
 

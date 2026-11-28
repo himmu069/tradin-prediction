@@ -9,6 +9,8 @@ import {
 } from "@/lib/db";
 import { getRateLimiter, getResilienceCache, PROVIDER_BUCKETS } from "@/lib/resilience";
 
+export const dynamic = "force-dynamic";
+
 export interface ProbeResult {
   name: string;
   status: "online" | "degraded" | "offline" | "not configured";
@@ -281,7 +283,10 @@ export async function collectDiagnostics(options: {
 export async function GET(): Promise<NextResponse> {
   try {
     const diagnostics = await collectDiagnostics();
-    return NextResponse.json(diagnostics, { status: 200 });
+    return NextResponse.json(diagnostics, {
+      status: 200,
+      headers: { "Cache-Control": "no-store, no-cache, must-revalidate, max-age=0" },
+    });
   } catch (err) {
     return NextResponse.json(
       {

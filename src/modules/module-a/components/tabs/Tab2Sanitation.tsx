@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useCallback, useEffect, useState } from "react";
 import { Btn } from "../Btn";
 import {
   cyberCard,
@@ -62,6 +62,10 @@ export function Tab2Sanitation({ apiUrl }: Tab2Props): React.JSX.Element {
         throw new Error(json?.message ?? `Sanitize HTTP ${res.status}`);
       }
       setSanitizeResult(json);
+      await viewQuarantine();
+      if (typeof window !== "undefined") {
+        window.dispatchEvent(new Event("chainscope:diagnostics-refresh"));
+      }
     } catch (err) {
       setSanitizeResult(null);
       setSanitizeError(err instanceof Error ? err.message : "Failed to sanitize payload");
@@ -109,6 +113,10 @@ export function Tab2Sanitation({ apiUrl }: Tab2Props): React.JSX.Element {
         throw new Error(json?.message ?? `Sanitize HTTP ${res.status}`);
       }
       setLiveResult(json);
+      await viewQuarantine();
+      if (typeof window !== "undefined") {
+        window.dispatchEvent(new Event("chainscope:diagnostics-refresh"));
+      }
     } catch (err) {
       setLiveResult(null);
       setLiveError(err instanceof Error ? err.message : "Live DEX audit failed");
@@ -117,7 +125,7 @@ export function Tab2Sanitation({ apiUrl }: Tab2Props): React.JSX.Element {
     }
   };
 
-  const viewQuarantine = async (): Promise<void> => {
+  const viewQuarantine = useCallback(async (): Promise<void> => {
     setQuarantineError(null);
     try {
       const res = await fetch(`${apiUrl}/api/quarantine`, { cache: "no-store" });
@@ -133,19 +141,26 @@ export function Tab2Sanitation({ apiUrl }: Tab2Props): React.JSX.Element {
         err instanceof Error ? err.message : "Failed to load SQLite quarantine logs"
       );
     }
-  };
+  }, [apiUrl]);
+
+  useEffect(() => {
+    void viewQuarantine();
+  }, [viewQuarantine]);
 
   const clearQuarantine = async (): Promise<void> => {
     setQuarantineError(null);
     try {
-      const res = await fetch(`${apiUrl}/api/quarantine`, { method: "DELETE" });
+      const res = await fetch(`${apiUrl}/api/quarantine`, {
+        method: "DELETE",
+        cache: "no-store",
+      });
       if (!res.ok) {
         throw new Error(`Purge failed with HTTP ${res.status}`);
       }
-      setQuarantine({
-        records: [],
-        stats: { totalQuarantined: 0, activeQuarantineVault: "SQLite Quarantine Vault (node:sqlite)" },
-      });
+      await viewQuarantine();
+      if (typeof window !== "undefined") {
+        window.dispatchEvent(new Event("chainscope:diagnostics-refresh"));
+      }
     } catch (err) {
       setQuarantineError(
         err instanceof Error ? err.message : "Failed to purge SQLite quarantine logs"

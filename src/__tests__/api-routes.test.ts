@@ -5,6 +5,7 @@ import { NextRequest } from "next/server";
 import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { clearQuarantineLogs, closeDb, recordApiMetric } from "@/lib/db";
 import { POST as sanitizePost } from "@/app/api/sanitize/route";
+import { POST as sanitizerPost } from "@/app/api/sanitizer/route";
 import {
   DELETE as quarantineDelete,
   GET as quarantineGet,
@@ -113,6 +114,134 @@ describe("/api/sanitize and /api/quarantine route handlers", () => {
     });
     const res = await sanitizePost(req);
     expect(res.status).toBe(400);
+  });
+
+  it("persists Bad Addresses preset from Tab2 across reload in quarantine and diagnostics, and clears on DELETE", async () => {
+    const badAddresses = [
+      { chainId: "solana", pairAddress: "invalid_addr", baseToken: { address: "bad" } },
+    ];
+
+    const originalFetch = globalThis.fetch;
+    globalThis.fetch = vi.fn<typeof fetch>(async () =>
+      new Response(JSON.stringify({ ok: true }), { status: 200 })
+    );
+
+    try {
+      const sanitizeReq = new NextRequest("http://localhost:3000/api/sanitize", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ records: badAddresses, schemaType: "tokenPair" }),
+      });
+
+      const sanitizeRes = await sanitizePost(sanitizeReq);
+      expect(sanitizeRes.status).toBe(200);
+      expect(sanitizeRes.headers.get("cache-control")).toContain("no-store");
+      const sanitizeBody = await sanitizeRes.json();
+      expect(sanitizeBody.accepted).toBe(0);
+      expect(sanitizeBody.quarantined).toBe(1);
+
+      const getRes1 = await quarantineGet(new NextRequest("http://localhost:3000/api/quarantine"));
+      expect(getRes1.status).toBe(200);
+      expect(getRes1.headers.get("cache-control")).toContain("no-store");
+      const getBody1 = await getRes1.json();
+      expect(getBody1.stats.totalQuarantined).toBe(1);
+      expect(getBody1.records).toHaveLength(1);
+      expect(String(getBody1.records[0].rawPayload)).toContain("invalid_addr");
+
+      const diagRes1 = await diagnosticsGet();
+      expect(diagRes1.status).toBe(200);
+      expect(diagRes1.headers.get("cache-control")).toContain("no-store");
+      const diagBody1 = await diagRes1.json();
+      expect(diagBody1.quarantine.quarantinedCount).toBe(1);
+      expect(diagBody1.sqlite.tableCounts.quarantineLogs).toBe(1);
+
+      // Simulate full server/connection reload backed by the same SQLite file
+      closeDb();
+
+      const getResAfterReload = await quarantineGet(
+        new NextRequest("http://localhost:3000/api/quarantine")
+      );
+      expect(getResAfterReload.status).toBe(200);
+      const getBodyAfterReload = await getResAfterReload.json();
+      expect(getBodyAfterReload.stats.totalQuarantined).toBe(1);
+      expect(getBodyAfterReload.records).toHaveLength(1);
+
+      const diagResAfterReload = await diagnosticsGet();
+      expect(diagResAfterReload.status).toBe(200);
+      const diagBodyAfterReload = await diagResAfterReload.json();
+      expect(diagBodyAfterReload.quarantine.quarantinedCount).toBe(1);
+      expect(diagBodyAfterReload.sqlite.tableCounts.quarantineLogs).toBe(1);
+
+      const purgeRes = await quarantineDelete(
+        new NextRequest("http://localhost:3000/api/quarantine", { method: "DELETE" })
+      );
+      expect(purgeRes.status).toBe(200);
+
+      const getResAfterDelete = await quarantineGet(
+        new NextRequest("http://localhost:3000/api/quarantine")
+      );
+      const getBodyAfterDelete = await getResAfterDelete.json();
+      expect(getBodyAfterDelete.stats.totalQuarantined).toBe(0);
+      expect(getBodyAfterDelete.records).toHaveLength(0);
+
+      const diagResAfterDelete = await diagnosticsGet();
+      const diagBodyAfterDelete = await diagResAfterDelete.json();
+      expect(diagBodyAfterDelete.quarantine.quarantinedCount).toBe(0);
+      expect(diagBodyAfterDelete.sqlite.tableCounts.quarantineLogs).toBe(0);
+    } finally {
+      globalThis.fetch = originalFetch;
+    }
+  });
+
+  it("persists Bad Addresses via /api/sanitizer and fails loud (HTTP 500) if SQLite write fails", async () => {
+    const badAddresses = [
+      { chainId: "solana", pairAddress: "invalid_addr", baseToken: { address: "bad" } },
+    ];
+
+    const sanitizerReq = new NextRequest("http://localhost:3000/api/sanitizer", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ input: JSON.stringify(badAddresses) }),
+    });
+    const sanitizerRes = await sanitizerPost(sanitizerReq);
+    expect(sanitizerRes.status).toBe(200);
+    const sanitizerBody = await sanitizerRes.json();
+    expect(sanitizerBody.quarantined).toBe(true);
+    expect(sanitizerBody.quarantinedCount).toBe(1);
+    expect(sanitizerBody.totalQuarantined).toBe(1);
+
+    const getRes = await quarantineGet(new NextRequest("http://localhost:3000/api/quarantine"));
+    const getBody = await getRes.json();
+    expect(getBody.stats.totalQuarantined).toBe(1);
+
+    // Force SQLite write failure by pointing CHAINSCOPE_DB_PATH at an existing directory
+    closeDb();
+    process.env.CHAINSCOPE_DB_PATH = tempDir;
+
+    const failSanitizeRes = await sanitizePost(
+      new NextRequest("http://localhost:3000/api/sanitize", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ records: badAddresses, schemaType: "tokenPair" }),
+      })
+    );
+    expect(failSanitizeRes.status).toBe(500);
+    const failSanitizeBody = await failSanitizeRes.json();
+    expect(failSanitizeBody.ok).toBe(false);
+
+    const failSanitizerRes = await sanitizerPost(
+      new NextRequest("http://localhost:3000/api/sanitizer", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ records: badAddresses }),
+      })
+    );
+    expect(failSanitizerRes.status).toBe(500);
+    const failSanitizerBody = await failSanitizerRes.json();
+    expect(failSanitizerBody.ok).toBe(false);
+
+    process.env.CHAINSCOPE_DB_PATH = tempDbPath;
+    closeDb();
   });
 });
 
