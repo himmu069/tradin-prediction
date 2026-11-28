@@ -21,7 +21,8 @@ export interface TokenPnlEntry {
   netDelta: number;
   decimals: number;
   tradeCount: number;
-  estimatedPnlSol: number;
+  estimatedPnlSol: number | null;
+  avgHoldingHours?: number | null;
 }
 
 export interface AnalyzedTransaction {
@@ -29,10 +30,10 @@ export interface AnalyzedTransaction {
   slot: number | null;
   blockTime: number | null;
   timestamp: string | null;
-  feeSol: number;
+  feeSol: number | null;
   status: "success" | "failed";
-  preBalanceSol: number;
-  postBalanceSol: number;
+  preBalanceSol: number | null;
+  postBalanceSol: number | null;
   solChange: number;
   isWin: boolean;
   err: unknown;
@@ -41,12 +42,19 @@ export interface AnalyzedTransaction {
 
 export interface WalletProfileData {
   address: string;
+  chain?: "solana" | "ethereum";
+  nativeSymbol?: "SOL" | "ETH";
+  nativeBalance?: number | null;
+  nativePriceUsd?: number | null;
+  unrealizedEstimateUsd?: number | null;
+  priceWarning?: string | null;
   personaTag: PersonaTag;
-  realizedPnl: number;
-  winRate: number;
-  consistencyScore: number;
-  tradeFrequencyPerDay: number;
-  avgHoldingDurationHours: number;
+  realizedPnl: number | null;
+  netFlow: number;
+  winRate: number | null;
+  consistencyScore: number | null;
+  tradeFrequencyPerDay: number | null;
+  avgHoldingDurationHours: number | null;
   isWindfallDriven: boolean;
   totalTransactions: number;
   winningTransactions: number;
@@ -56,6 +64,27 @@ export interface WalletProfileData {
   tokenPnl?: TokenPnlEntry[];
 }
 
+export interface LeaderboardEntry {
+  rank: number;
+  chain: "solana" | "ethereum";
+  symbol: string;
+  name: string;
+  tokenAddress: string;
+  pairAddress: string;
+  dexId: string;
+  priceUsd: number;
+  volume24hUsd: number;
+  volume6hUsd: number;
+  volume1hUsd: number;
+  volume5mUsd: number;
+  liquidityUsd: number;
+  priceChange24h: number;
+  txCount24h: number;
+  buys24h: number;
+  sells24h: number;
+  volumeSharePct: number;
+  dexUrl: string;
+}
+
 export type SortField = "date" | "delta" | "fee";
 export type TimeFrame = "24h" | "7d" | "30d" | "all";
-

@@ -17,6 +17,10 @@ export default defineConfig({
         replacement: path.resolve(import.meta.dirname, "./src/lib/resilience.ts"),
       },
       {
+        find: "@/lib/wallet-analytics",
+        replacement: path.resolve(import.meta.dirname, "./src/lib/wallet-analytics.ts"),
+      },
+      {
         find: "@/lib/utils",
         replacement: path.resolve(import.meta.dirname, "./src/lib/utils.ts"),
       },

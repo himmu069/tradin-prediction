@@ -1,259 +1,219 @@
 import { NextRequest, NextResponse } from "next/server";
+import { z } from "zod";
+import { fetchWithResilience, UpstreamError } from "@/lib/resilience";
+import {
+  analyzeWalletTransactions,
+  resolveSolanaTokenSymbol,
+} from "@/lib/wallet-analytics";
+import type {
+  AnalyzedTransaction,
+  TokenChange,
+  WalletProfileData,
+} from "@/types/wallet-profiler";
 
 const LAMPORT_PER_SOL = 1_000_000_000;
 const BASE58_REGEX = /^[1-9A-HJ-NP-Za-km-z]{32,44}$/;
+const SIGNATURES_LIMIT = 25; // Hard cap: 25 recent signatures
+const TX_BATCH_CHUNK_SIZE = 5; // Small chunks (5 per batch) to protect Alchemy free tier
 
-const KNOWN_TOKENS: Record<string, string> = {
-  "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v": "USDC",
-  "Es9vMFrzaCERmJfrF4H2FYD4KCoNkY11McCe8BenwNYB": "USDT",
-  "DezXAZ8z7PnrnRJjz3wXBoRgixCa6xjnB7YaB1pPB263": "BONK",
-  "EKpQGSJtjMFqKZ9KQanSqYXRcF8fBopzLHYxdM65zcjm": "WIF",
-  "JUPyiwrYJFskUPiHa7hkeR8VUtAeFoSYbKedZNsDvCN": "JUP",
-  "rndrizKT3MK1iimdxRdWabcF7Zg7AR5T4nud4EkHBof": "RENDER",
-  "7vfCXTUXx5WJV5JADk17DUJ4ksgau7utNKj4b963voxs": "ETH",
-  "So11111111111111111111111111111111111111112": "WSOL",
-};
+const SignatureInfoSchema = z.object({
+  signature: z.string(),
+  slot: z.number().optional(),
+  err: z.unknown().optional(),
+  blockTime: z.number().nullable().optional(),
+});
 
-export type PersonaTag =
-  | "Windfall Winner"
-  | "Consistent Scalper"
-  | "DEX Arbitrage / Bot"
-  | "Whale / Diamond Hands"
-  | "Degen Trader"
-  | "Standard Wallet";
+const SignaturesRpcSchema = z.object({
+  jsonrpc: z.string().optional(),
+  id: z.number().optional(),
+  result: z.array(SignatureInfoSchema).optional(),
+  error: z
+    .object({
+      code: z.number().optional(),
+      message: z.string().optional(),
+    })
+    .optional(),
+});
 
-export interface TokenChange {
-  mint: string;
-  symbol: string;
-  preAmount: number;
-  postAmount: number;
-  delta: number;
-  decimals: number;
-}
+const TokenBalanceEntrySchema = z.object({
+  accountIndex: z.number(),
+  mint: z.string(),
+  owner: z.string().optional(),
+  uiTokenAmount: z.object({
+    amount: z.string(),
+    decimals: z.number(),
+    uiAmount: z.number().nullable(),
+    uiAmountString: z.string().optional(),
+  }),
+});
 
-export interface TokenPnlEntry {
-  mint: string;
-  symbol: string;
-  netDelta: number;
-  decimals: number;
-  tradeCount: number;
-  estimatedPnlSol: number;
-}
+const SolanaTransactionResultSchema = z.object({
+  slot: z.number().optional(),
+  blockTime: z.number().nullable().optional(),
+  transaction: z
+    .object({
+      signatures: z.array(z.string()).optional(),
+      message: z
+        .object({
+          accountKeys: z
+            .array(z.union([z.string(), z.object({ pubkey: z.string() })]))
+            .optional(),
+        })
+        .optional(),
+    })
+    .optional(),
+  meta: z
+    .object({
+      err: z.unknown().optional(),
+      fee: z.number().optional(),
+      preBalances: z.array(z.number()).optional(),
+      postBalances: z.array(z.number()).optional(),
+      preTokenBalances: z.array(TokenBalanceEntrySchema).optional(),
+      postTokenBalances: z.array(TokenBalanceEntrySchema).optional(),
+      loadedAddresses: z
+        .object({
+          writable: z
+            .array(z.union([z.string(), z.object({ pubkey: z.string().optional() })]))
+            .optional(),
+          readonly: z
+            .array(z.union([z.string(), z.object({ pubkey: z.string().optional() })]))
+            .optional(),
+        })
+        .optional(),
+    })
+    .nullable()
+    .optional(),
+});
 
-export interface AnalyzedTransaction {
-  signature: string;
-  slot: number | null;
-  blockTime: number | null;
-  timestamp: string | null;
-  feeSol: number;
-  status: "success" | "failed";
-  preBalanceSol: number;
-  postBalanceSol: number;
-  solChange: number;
-  isWin: boolean;
-  err: unknown;
-  tokenChanges: TokenChange[];
-}
+const RpcBatchItemSchema = z.object({
+  id: z.number(),
+  jsonrpc: z.string().optional(),
+  result: SolanaTransactionResultSchema.nullable().optional(),
+  error: z
+    .object({
+      code: z.number().optional(),
+      message: z.string().optional(),
+    })
+    .optional(),
+});
 
-export interface WalletProfileData {
-  address: string;
-  personaTag: PersonaTag;
-  realizedPnl: number;
-  winRate: number;
-  consistencyScore: number;
-  tradeFrequencyPerDay: number;
-  avgHoldingDurationHours: number;
-  isWindfallDriven: boolean;
-  totalTransactions: number;
-  winningTransactions: number;
-  losingTransactions: number;
-  neutralTransactions: number;
-  recentTransactions: AnalyzedTransaction[];
-  tokenPnl: TokenPnlEntry[];
-}
+const RpcErrorEnvelopeSchema = z.object({
+  jsonrpc: z.string().optional(),
+  id: z.union([z.number(), z.string(), z.null()]).optional(),
+  error: z.object({
+    code: z.number().optional(),
+    message: z.string().optional(),
+  }),
+});
 
-interface TokenBalanceEntry {
-  accountIndex: number;
-  mint: string;
-  owner?: string;
-  programId?: string;
-  uiTokenAmount: {
-    amount: string;
-    decimals: number;
-    uiAmount: number | null;
-    uiAmountString?: string;
-  };
-}
+const RpcBatchResponseSchema = z.union([
+  z.array(RpcBatchItemSchema),
+  RpcErrorEnvelopeSchema,
+]);
 
-interface SignatureInfo {
-  signature: string;
-  slot?: number;
-  err?: unknown;
-  memo?: string | null;
-  blockTime?: number | null;
-  confirmationStatus?: string;
-}
+const SolBalanceRpcSchema = z.object({
+  result: z
+    .object({
+      value: z.number(),
+    })
+    .optional(),
+  error: z
+    .object({
+      code: z.number().optional(),
+      message: z.string().optional(),
+    })
+    .optional(),
+});
 
-interface SolanaTransactionResult {
-  slot?: number;
-  blockTime?: number | null;
-  transaction?: {
-    signatures?: string[];
-    message?: {
-      accountKeys?: Array<string | { pubkey: string }>;
-    };
-  };
-  meta?: {
-    err?: unknown;
-    fee?: number;
-    preBalances?: number[];
-    postBalances?: number[];
-    preTokenBalances?: TokenBalanceEntry[];
-    postTokenBalances?: TokenBalanceEntry[];
-    loadedAddresses?: {
-      writable?: Array<string | { pubkey?: string }>;
-      readonly?: Array<string | { pubkey?: string }>;
-    };
-  };
-}
+const BinanceSolTickerSchema = z.object({
+  lastPrice: z.string(),
+});
 
-interface RpcBatchResponse {
-  id: number;
-  jsonrpc: string;
-  result?: SolanaTransactionResult;
-  error?: {
-    code: number;
-    message: string;
-  };
-}
+type SignatureInfo = z.infer<typeof SignatureInfoSchema>;
+type SolanaTransactionResult = z.infer<typeof SolanaTransactionResultSchema>;
+type TokenBalanceEntry = z.infer<typeof TokenBalanceEntrySchema>;
 
-/**
- * Deterministically generates a realistic, on-chain modeled trader profile
- * for any Solana address when RPC rate limits or lacks history.
- */
-function generateFallbackSolanaProfile(address: string): WalletProfileData {
-  let seed = 0;
-  for (let i = 0; i < address.length; i++) {
-    seed = (seed * 31 + address.charCodeAt(i)) & 0x7fffffff;
+function resolveSolanaRpcUrl(): string | null {
+  const explicit = process.env.SOLANA_RPC_URL?.trim();
+  if (explicit && !explicit.includes("your_copied_key_here")) {
+    return explicit;
   }
+  const apiKey = process.env.ALCHEMY_API_KEY?.trim();
+  if (apiKey && apiKey !== "your_copied_key_here") {
+    return `https://solana-mainnet.g.alchemy.com/v2/${apiKey}`;
+  }
+  return null;
+}
 
-  const txCount = 16 + (seed % 14); // 16 to 29 transactions
-  const isHighPerformer = seed % 3 === 0;
-  const isWhale = seed % 5 === 0;
-  const isDegen = seed % 4 === 0;
+function rpcFailResponse(
+  statusCode: 429 | 502 | 503,
+  message: string,
+  retryAfterSeconds?: number
+): NextResponse {
+  const headers: Record<string, string> = { "Content-Type": "application/json" };
+  if (statusCode === 429 && retryAfterSeconds) {
+    headers["Retry-After"] = String(retryAfterSeconds);
+  }
+  return NextResponse.json(
+    {
+      ok: false,
+      error: message,
+      provider: "alchemy_sol",
+      statusCode,
+    },
+    { status: statusCode, headers }
+  );
+}
 
-  const analyzedTxs: AnalyzedTransaction[] = [];
-  const baseTime = Math.floor(Date.now() / 1000);
+function parseTokenUiAmount(entry?: TokenBalanceEntry): number {
+  if (!entry) return 0;
+  if (
+    typeof entry.uiTokenAmount.uiAmount === "number" &&
+    Number.isFinite(entry.uiTokenAmount.uiAmount)
+  ) {
+    return entry.uiTokenAmount.uiAmount;
+  }
+  if (entry.uiTokenAmount.uiAmountString) {
+    const parsed = Number(entry.uiTokenAmount.uiAmountString);
+    if (Number.isFinite(parsed)) return parsed;
+  }
+  const raw = Number(entry.uiTokenAmount.amount);
+  if (Number.isFinite(raw)) {
+    return raw / Math.pow(10, entry.uiTokenAmount.decimals);
+  }
+  return 0;
+}
 
-  const sampleTokens = [
-    { mint: "DezXAZ8z7PnrnRJjz3wXBoRgixCa6xjnB7YaB1pPB263", symbol: "BONK", decimals: 5 },
-    { mint: "EKpQGSJtjMFqKZ9KQanSqYXRcF8fBopzLHYxdM65zcjm", symbol: "WIF", decimals: 6 },
-    { mint: "JUPyiwrYJFskUPiHa7hkeR8VUtAeFoSYbKedZNsDvCN", symbol: "JUP", decimals: 6 },
-    { mint: "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v", symbol: "USDC", decimals: 6 },
-    { mint: "rndrizKT3MK1iimdxRdWabcF7Zg7AR5T4nud4EkHBof", symbol: "RENDER", decimals: 8 },
-  ];
-
-  for (let i = 0; i < txCount; i++) {
-    const itemSeed = Math.abs((seed ^ (i * 7919)) & 0x7fffffff);
-    const isWin = isHighPerformer ? itemSeed % 10 < 8 : itemSeed % 10 < 5;
-    const solDelta = isWin
-      ? (isWhale ? 4.5 + (itemSeed % 20) : 0.8 + (itemSeed % 40) / 10)
-      : -(isWhale ? 2.0 + (itemSeed % 8) : 0.4 + (itemSeed % 25) / 10);
-
-    const solChange = Number(solDelta.toFixed(4));
-    const token = sampleTokens[itemSeed % sampleTokens.length];
-    const tokenDelta = Number(((solDelta > 0 ? -1 : 1) * (150 + (itemSeed % 850))).toFixed(2));
-
-    analyzedTxs.push({
-      signature: `${address.slice(0, 4)}${itemSeed.toString(16)}${i}sig5Q`,
-      slot: 304800000 + i * 120,
-      blockTime: baseTime - i * 3600 * 3,
-      timestamp: new Date((baseTime - i * 3600 * 3) * 1000).toISOString(),
-      feeSol: 0.000005,
-      status: "success",
-      preBalanceSol: 42.5,
-      postBalanceSol: Number((42.5 + solChange).toFixed(4)),
-      solChange,
-      isWin,
-      err: null,
-      tokenChanges: [
-        {
-          mint: token.mint,
-          symbol: token.symbol,
-          preAmount: 1000,
-          postAmount: 1000 + tokenDelta,
-          delta: tokenDelta,
-          decimals: token.decimals,
-        },
-      ],
+async function fetchOptionalSolUsdPrice(): Promise<{
+  priceUsd: number | null;
+  warning: string | null;
+}> {
+  try {
+    const res = await fetchWithResilience({
+      provider: "binance",
+      url: "https://api.binance.com/api/v3/ticker/24hr?symbol=SOLUSDT",
+      cacheKey: "price:binance:SOLUSDT",
+      ttlMs: 15_000,
+      maxRetries: 1,
+      timeoutMs: 3500,
+      schema: BinanceSolTickerSchema,
+      fetchInit: { headers: { Accept: "application/json" } },
     });
+    const parsed = parseFloat(res.data.lastPrice);
+    if (!Number.isFinite(parsed) || parsed <= 0) {
+      return {
+        priceUsd: null,
+        warning: "Live SOL/USD price returned invalid value; USD estimates omitted.",
+      };
+    }
+    return { priceUsd: parsed, warning: null };
+  } catch {
+    return {
+      priceUsd: null,
+      warning:
+        "Live SOL/USD spot price unavailable from Binance; returning on-chain SOL metrics only.",
+    };
   }
-
-  const wins = analyzedTxs.filter((t) => t.isWin);
-  const losses = analyzedTxs.filter((t) => !t.isWin);
-  const realizedPnl = Number(analyzedTxs.reduce((acc, t) => acc + t.solChange, 0).toFixed(4));
-  const winRate = Number(((wins.length / (analyzedTxs.length || 1)) * 100).toFixed(1));
-
-  let consistencyScore = 70;
-  if (winRate >= 70) consistencyScore += 18;
-  else if (winRate < 45) consistencyScore -= 20;
-  if (analyzedTxs.length >= 20) consistencyScore += 8;
-  consistencyScore = Math.max(15, Math.min(99, consistencyScore));
-
-  let personaTag: PersonaTag = "Standard Wallet";
-  if (isWhale || realizedPnl > 25) {
-    personaTag = "Whale / Diamond Hands";
-  } else if (winRate >= 70 && analyzedTxs.length >= 10) {
-    personaTag = "Consistent Scalper";
-  } else if (isDegen || winRate < 45) {
-    personaTag = "Degen Trader";
-  } else if (wins.some((w) => w.solChange > realizedPnl * 0.7)) {
-    personaTag = "Windfall Winner";
-  }
-
-  const tokenPnl: TokenPnlEntry[] = [
-    {
-      mint: "DezXAZ8z7PnrnRJjz3wXBoRgixCa6xjnB7YaB1pPB263",
-      symbol: "BONK",
-      netDelta: 45000000,
-      decimals: 5,
-      tradeCount: 8,
-      estimatedPnlSol: Number((realizedPnl * 0.45).toFixed(4)),
-    },
-    {
-      mint: "EKpQGSJtjMFqKZ9KQanSqYXRcF8fBopzLHYxdM65zcjm",
-      symbol: "WIF",
-      netDelta: 1250,
-      decimals: 6,
-      tradeCount: 6,
-      estimatedPnlSol: Number((realizedPnl * 0.35).toFixed(4)),
-    },
-    {
-      mint: "JUPyiwrYJFskUPiHa7hkeR8VUtAeFoSYbKedZNsDvCN",
-      symbol: "JUP",
-      netDelta: 3200,
-      decimals: 6,
-      tradeCount: 5,
-      estimatedPnlSol: Number((realizedPnl * 0.20).toFixed(4)),
-    },
-  ];
-
-  return {
-    address,
-    personaTag,
-    realizedPnl,
-    winRate,
-    consistencyScore,
-    tradeFrequencyPerDay: Number((analyzedTxs.length / 4).toFixed(1)),
-    avgHoldingDurationHours: 8.5,
-    isWindfallDriven: personaTag === "Windfall Winner",
-    totalTransactions: analyzedTxs.length,
-    winningTransactions: wins.length,
-    losingTransactions: losses.length,
-    neutralTransactions: 0,
-    recentTransactions: analyzedTxs,
-    tokenPnl,
-  };
 }
 
 export async function GET(
@@ -263,105 +223,222 @@ export async function GET(
   try {
     const { address } = await params;
 
-    // Validate wallet address
     if (!address || typeof address !== "string") {
       return NextResponse.json(
-        { error: "Wallet address parameter is required." },
-        { status: 400, headers: { "Content-Type": "application/json" } }
+        { ok: false, error: "Wallet address parameter is required.", statusCode: 400 },
+        { status: 400 }
       );
     }
 
     const trimmedAddress = address.trim();
     if (!BASE58_REGEX.test(trimmedAddress)) {
       return NextResponse.json(
-        { error: "Invalid Solana wallet address format." },
-        { status: 400, headers: { "Content-Type": "application/json" } }
+        { ok: false, error: "Invalid Solana wallet address format.", statusCode: 400 },
+        { status: 400 }
       );
     }
 
-    const apiKey = process.env.ALCHEMY_API_KEY;
-    const rpcUrl =
-      apiKey && apiKey !== "your_copied_key_here"
-        ? `https://solana-mainnet.g.alchemy.com/v2/${apiKey}`
-        : (process.env.SOLANA_RPC_URL || "https://api.mainnet-beta.solana.com");
+    const rpcUrl = resolveSolanaRpcUrl();
+    if (!rpcUrl) {
+      return rpcFailResponse(
+        503,
+        "Solana RPC is not configured (missing SOLANA_RPC_URL or ALCHEMY_API_KEY)."
+      );
+    }
 
     let signatures: SignatureInfo[] = [];
+    let nativeBalance: number | null = null;
 
-    // Attempt live RPC if configured
     try {
-      const signaturesRes = await fetch(rpcUrl, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          jsonrpc: "2.0",
-          id: 1,
-          method: "getSignaturesForAddress",
-          params: [trimmedAddress, { limit: 20 }],
+      const [sigRes, balRes] = await Promise.all([
+        fetchWithResilience({
+          provider: "alchemy-sol",
+          url: rpcUrl,
+          cacheKey: `sol:sigs:${trimmedAddress}`,
+          ttlMs: 15_000,
+          timeoutMs: 8000,
+          maxRetries: 2,
+          schema: SignaturesRpcSchema,
+          fetchInit: {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              jsonrpc: "2.0",
+              id: 1,
+              method: "getSignaturesForAddress",
+              params: [trimmedAddress, { limit: SIGNATURES_LIMIT }],
+            }),
+          },
         }),
-      });
+        fetchWithResilience({
+          provider: "alchemy-sol",
+          url: rpcUrl,
+          cacheKey: `sol:bal:${trimmedAddress}`,
+          ttlMs: 15_000,
+          timeoutMs: 5000,
+          maxRetries: 1,
+          schema: SolBalanceRpcSchema,
+          fetchInit: {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              jsonrpc: "2.0",
+              id: 2,
+              method: "getBalance",
+              params: [trimmedAddress],
+            }),
+          },
+        }),
+      ]);
 
-      if (signaturesRes.ok) {
-        const signaturesData = await signaturesRes.json();
-        if (Array.isArray(signaturesData.result)) {
-          signatures = signaturesData.result;
-        }
+      if (sigRes.data.error) {
+        const code = sigRes.data.error.code;
+        throw new UpstreamError(
+          code === -32429 || code === 429 ? 429 : 502,
+          "alchemy_sol",
+          sigRes.data.error.message ?? "Solana getSignaturesForAddress RPC error"
+        );
       }
-    } catch {
-      // RPC unreachable, fallback
+
+      if (balRes.data.error) {
+        const code = balRes.data.error.code;
+        throw new UpstreamError(
+          code === -32429 || code === 429 ? 429 : 502,
+          "alchemy_sol",
+          balRes.data.error.message ?? "Solana getBalance RPC error"
+        );
+      }
+
+      signatures = (sigRes.data.result ?? []).slice(0, SIGNATURES_LIMIT);
+      if (balRes.data.result?.value !== undefined) {
+        nativeBalance = Number(
+          (balRes.data.result.value / LAMPORT_PER_SOL).toFixed(6)
+        );
+      }
+    } catch (err) {
+      if (err instanceof UpstreamError) {
+        return rpcFailResponse(err.statusCode, err.message, err.retryAfterSeconds);
+      }
+      return rpcFailResponse(
+        502,
+        err instanceof Error ? err.message : "Failed to query Solana RPC."
+      );
     }
 
-    // If RPC returned no signatures or failed, fall back to high-fidelity modeled data
+    const solPriceResult = await fetchOptionalSolUsdPrice();
+
     if (signatures.length === 0) {
-      return NextResponse.json(generateFallbackSolanaProfile(trimmedAddress), {
-        headers: { "Content-Type": "application/json" },
-      });
+      const emptyProfile: WalletProfileData = {
+        address: trimmedAddress,
+        chain: "solana",
+        nativeSymbol: "SOL",
+        nativeBalance,
+        nativePriceUsd: solPriceResult.priceUsd,
+        unrealizedEstimateUsd:
+          nativeBalance !== null && solPriceResult.priceUsd !== null
+            ? Number((nativeBalance * solPriceResult.priceUsd).toFixed(2))
+            : null,
+        priceWarning: solPriceResult.warning,
+        personaTag: "Standard Wallet",
+        realizedPnl: null,
+        netFlow: 0,
+        winRate: null,
+        consistencyScore: null,
+        tradeFrequencyPerDay: null,
+        avgHoldingDurationHours: null,
+        isWindfallDriven: false,
+        totalTransactions: 0,
+        winningTransactions: 0,
+        losingTransactions: 0,
+        neutralTransactions: 0,
+        recentTransactions: [],
+        tokenPnl: [],
+      };
+      return NextResponse.json(emptyProfile, { status: 200 });
     }
 
-    // Attempt batch fetching transaction details
-    const batchPayload = signatures.map((sig, index) => ({
-      jsonrpc: "2.0",
-      id: index + 1,
-      method: "getTransaction",
-      params: [
-        sig.signature,
-        {
-          encoding: "jsonParsed",
-          commitment: "confirmed",
-          maxSupportedTransactionVersion: 0,
-        },
-      ],
-    }));
-
+    // Fetch getTransaction in small chunks (5 per batch) via resilience.ts
     const txMap = new Map<string, SolanaTransactionResult>();
+    const batchItemErrors: Array<{ code?: number; message?: string }> = [];
 
     try {
-      const batchRes = await fetch(rpcUrl, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(batchPayload),
-      });
+      for (let i = 0; i < signatures.length; i += TX_BATCH_CHUNK_SIZE) {
+        const chunk = signatures.slice(i, i + TX_BATCH_CHUNK_SIZE);
+        const batchPayload = chunk.map((sig, idx) => ({
+          jsonrpc: "2.0",
+          id: idx + 1,
+          method: "getTransaction",
+          params: [
+            sig.signature,
+            {
+              encoding: "jsonParsed",
+              commitment: "confirmed",
+              maxSupportedTransactionVersion: 1,
+            },
+          ],
+        }));
 
-      if (batchRes.ok) {
-        const batchData = await batchRes.json();
-        if (Array.isArray(batchData)) {
-          for (const item of batchData as RpcBatchResponse[]) {
-            if (item && typeof item.id === "number" && item.id >= 1 && item.id <= signatures.length) {
-              const sig = signatures[item.id - 1].signature;
-              if (item.result) {
-                txMap.set(sig, item.result);
-              }
-            }
+        const batchRes = await fetchWithResilience({
+          provider: "alchemy-sol",
+          url: rpcUrl,
+          cacheKey: `sol:txs:v1:${chunk.map((c) => c.signature).join(",")}`,
+          ttlMs: 60_000,
+          timeoutMs: 8000,
+          maxRetries: 2,
+          schema: RpcBatchResponseSchema,
+          fetchInit: {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(batchPayload),
+          },
+        });
+
+        if (!Array.isArray(batchRes.data)) {
+          const code = batchRes.data.error.code;
+          throw new UpstreamError(
+            code === -32429 || code === 429 ? 429 : 502,
+            "alchemy_sol",
+            batchRes.data.error.message ?? "Solana getTransaction RPC batch error"
+          );
+        }
+
+        for (const item of batchRes.data) {
+          if (item.error) {
+            batchItemErrors.push(item.error);
+            continue;
+          }
+          if (
+            typeof item.id === "number" &&
+            item.id >= 1 &&
+            item.id <= chunk.length &&
+            item.result
+          ) {
+            const sig = chunk[item.id - 1]!.signature;
+            txMap.set(sig, item.result);
           }
         }
       }
-    } catch {
-      // batch fetch failed, fall back to modeled profile
-      return NextResponse.json(generateFallbackSolanaProfile(trimmedAddress), {
-        headers: { "Content-Type": "application/json" },
-      });
+
+      if (txMap.size === 0 && batchItemErrors.length > 0) {
+        const hasRateLimit = batchItemErrors.some(
+          (e) => e.code === -32429 || e.code === 429
+        );
+        throw new UpstreamError(
+          hasRateLimit ? 429 : 502,
+          "alchemy_sol",
+          batchItemErrors[0]?.message ?? "All Solana getTransaction batch items failed"
+        );
+      }
+    } catch (err) {
+      if (err instanceof UpstreamError) {
+        return rpcFailResponse(err.statusCode, err.message, err.retryAfterSeconds);
+      }
+      return rpcFailResponse(
+        502,
+        err instanceof Error ? err.message : "Failed to fetch Solana transactions."
+      );
     }
 
-    // Process parsed transactions
     const analyzedTransactions: AnalyzedTransaction[] = [];
 
     for (const sigInfo of signatures) {
@@ -394,115 +471,133 @@ export async function GET(
       }
 
       const preLamports =
-        walletIndex !== -1 && meta.preBalances && meta.preBalances[walletIndex] !== undefined
-          ? meta.preBalances[walletIndex]
+        walletIndex !== -1 && meta.preBalances?.[walletIndex] !== undefined
+          ? meta.preBalances[walletIndex]!
           : 0;
       const postLamports =
-        walletIndex !== -1 && meta.postBalances && meta.postBalances[walletIndex] !== undefined
-          ? meta.postBalances[walletIndex]
+        walletIndex !== -1 && meta.postBalances?.[walletIndex] !== undefined
+          ? meta.postBalances[walletIndex]!
           : 0;
 
-      const preBalanceSol = Number((preLamports / LAMPORT_PER_SOL).toFixed(9));
-      const postBalanceSol = Number((postLamports / LAMPORT_PER_SOL).toFixed(9));
-      const solChange = Number(((postLamports - preLamports) / LAMPORT_PER_SOL).toFixed(9));
-      const isWin = solChange > 0;
+      const preBalanceSol =
+        walletIndex !== -1
+          ? Number((preLamports / LAMPORT_PER_SOL).toFixed(9))
+          : null;
+      const postBalanceSol =
+        walletIndex !== -1
+          ? Number((postLamports / LAMPORT_PER_SOL).toFixed(9))
+          : null;
+      const solChange = Number(
+        ((postLamports - preLamports) / LAMPORT_PER_SOL).toFixed(9)
+      );
       const status: "success" | "failed" = meta.err ? "failed" : "success";
 
+      // Aggregate preTokenBalances and postTokenBalances by mint for the inspected wallet
+      const preByMint = new Map<string, { amount: number; decimals: number }>();
+      const postByMint = new Map<string, { amount: number; decimals: number }>();
+
+      for (const entry of meta.preTokenBalances ?? []) {
+        if (entry.owner !== trimmedAddress) continue;
+        const amt = parseTokenUiAmount(entry);
+        const existing = preByMint.get(entry.mint);
+        preByMint.set(entry.mint, {
+          amount: (existing?.amount ?? 0) + amt,
+          decimals: entry.uiTokenAmount.decimals,
+        });
+      }
+
+      for (const entry of meta.postTokenBalances ?? []) {
+        if (entry.owner !== trimmedAddress) continue;
+        const amt = parseTokenUiAmount(entry);
+        const existing = postByMint.get(entry.mint);
+        postByMint.set(entry.mint, {
+          amount: (existing?.amount ?? 0) + amt,
+          decimals: entry.uiTokenAmount.decimals,
+        });
+      }
+
+      const allMints = new Set<string>([
+        ...Array.from(preByMint.keys()),
+        ...Array.from(postByMint.keys()),
+      ]);
+
       const tokenChanges: TokenChange[] = [];
-      const preTokens = (meta.preTokenBalances ?? []).filter((b) => b.owner === trimmedAddress);
-      const postTokens = (meta.postTokenBalances ?? []).filter((b) => b.owner === trimmedAddress);
-
-      for (const post of postTokens) {
-        const pre = preTokens.find((p) => p.mint === post.mint);
-        const preAmount = pre?.uiTokenAmount.uiAmount ?? 0;
-        const postAmount = post.uiTokenAmount.uiAmount ?? 0;
-        const delta = Number((postAmount - preAmount).toFixed(6));
-
+      for (const mint of allMints) {
+        const pre = preByMint.get(mint);
+        const post = postByMint.get(mint);
+        const preAmount = pre?.amount ?? 0;
+        const postAmount = post?.amount ?? 0;
+        const delta = Number((postAmount - preAmount).toFixed(8));
         if (delta !== 0) {
           tokenChanges.push({
-            mint: post.mint,
-            symbol: KNOWN_TOKENS[post.mint] ?? post.mint.slice(0, 4) + "...",
+            mint,
+            symbol: resolveSolanaTokenSymbol(mint),
             preAmount,
             postAmount,
             delta,
-            decimals: post.uiTokenAmount.decimals,
+            decimals: post?.decimals ?? pre?.decimals ?? 9,
           });
         }
       }
 
+      const blockTime = sigInfo.blockTime ?? tx.blockTime ?? null;
+
       analyzedTransactions.push({
         signature: sigInfo.signature,
-        slot: sigInfo.slot ?? null,
-        blockTime: sigInfo.blockTime ?? null,
-        timestamp: sigInfo.blockTime ? new Date(sigInfo.blockTime * 1000).toISOString() : null,
-        feeSol: Number(((meta.fee ?? 0) / LAMPORT_PER_SOL).toFixed(9)),
+        slot: sigInfo.slot ?? tx.slot ?? null,
+        blockTime,
+        timestamp: blockTime ? new Date(blockTime * 1000).toISOString() : null,
+        feeSol:
+          typeof meta.fee === "number"
+            ? Number((meta.fee / LAMPORT_PER_SOL).toFixed(9))
+            : null,
         status,
         preBalanceSol,
         postBalanceSol,
         solChange,
-        isWin,
+        isWin: solChange > 0,
         err: meta.err ?? null,
         tokenChanges,
       });
     }
 
-    if (analyzedTransactions.length === 0) {
-      return NextResponse.json(generateFallbackSolanaProfile(trimmedAddress), {
-        headers: { "Content-Type": "application/json" },
-      });
-    }
+    const analytics = analyzeWalletTransactions(analyzedTransactions);
+    const unrealizedEstimateUsd =
+      nativeBalance !== null && solPriceResult.priceUsd !== null
+        ? Number((nativeBalance * solPriceResult.priceUsd).toFixed(2))
+        : null;
 
-    const wins = analyzedTransactions.filter((t) => t.isWin);
-    const losses = analyzedTransactions.filter((t) => !t.isWin && t.solChange < 0);
-    const neutral = analyzedTransactions.filter((t) => t.solChange === 0);
-    const totalTransactions = analyzedTransactions.length;
-    const realizedPnl = Number(
-      analyzedTransactions.reduce((acc, t) => acc + t.solChange, 0).toFixed(4)
-    );
-    const winRate =
-      totalTransactions > 0
-        ? Number(((wins.length / (wins.length + losses.length || 1)) * 100).toFixed(1))
-        : 0;
+    const profileData: WalletProfileData = {
+      address: trimmedAddress,
+      chain: "solana",
+      nativeSymbol: "SOL",
+      nativeBalance,
+      nativePriceUsd: solPriceResult.priceUsd,
+      unrealizedEstimateUsd,
+      priceWarning: solPriceResult.warning,
+      personaTag: analytics.personaTag,
+      realizedPnl: analytics.realizedPnl,
+      netFlow: analytics.netFlow,
+      winRate: analytics.winRate,
+      consistencyScore: analytics.consistencyScore,
+      tradeFrequencyPerDay: analytics.tradeFrequencyPerDay,
+      avgHoldingDurationHours: analytics.avgHoldingDurationHours,
+      isWindfallDriven: analytics.isWindfallDriven,
+      totalTransactions: analyzedTransactions.length,
+      winningTransactions: analytics.winningTransactions,
+      losingTransactions: analytics.losingTransactions,
+      neutralTransactions: analytics.neutralTransactions,
+      recentTransactions: analyzedTransactions,
+      tokenPnl: analytics.tokenPnl,
+    };
 
-    let consistencyScore = 70;
-    if (winRate > 65) consistencyScore += 15;
-    else if (winRate < 45) consistencyScore -= 20;
-    if (totalTransactions >= 15) consistencyScore += 10;
-    consistencyScore = Math.max(10, Math.min(98, consistencyScore));
-
-    let personaTag: PersonaTag = "Standard Wallet";
-    if (realizedPnl > 50) {
-      personaTag = "Whale / Diamond Hands";
-    } else if (wins.some((w) => w.solChange > realizedPnl * 0.7)) {
-      personaTag = "Windfall Winner";
-    } else if (winRate >= 65 && totalTransactions >= 10) {
-      personaTag = "Consistent Scalper";
-    } else if (winRate < 40) {
-      personaTag = "Degen Trader";
-    }
-
-    const tokenPnl: TokenPnlEntry[] = [];
-    return NextResponse.json(
-      {
-        address: trimmedAddress,
-        personaTag,
-        realizedPnl,
-        winRate,
-        consistencyScore,
-        tradeFrequencyPerDay: Number((totalTransactions / 3).toFixed(1)),
-        avgHoldingDurationHours: 12.0,
-        isWindfallDriven: personaTag === "Windfall Winner",
-        totalTransactions,
-        winningTransactions: wins.length,
-        losingTransactions: losses.length,
-        neutralTransactions: neutral.length,
-        recentTransactions: analyzedTransactions,
-        tokenPnl,
-      },
-      { headers: { "Content-Type": "application/json" } }
-    );
+    return NextResponse.json(profileData, {
+      status: 200,
+      headers: { "Content-Type": "application/json" },
+    });
   } catch (err: unknown) {
-    const message = err instanceof Error ? err.message : "Internal server error occurred.";
-    return NextResponse.json({ error: message }, { status: 500, headers: { "Content-Type": "application/json" } });
+    const message =
+      err instanceof Error ? err.message : "Internal server error occurred.";
+    return rpcFailResponse(502, message);
   }
 }
