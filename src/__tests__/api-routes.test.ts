@@ -3,14 +3,18 @@ import * as os from "node:os";
 import * as path from "node:path";
 import { NextRequest } from "next/server";
 import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
-import { clearQuarantineLogs, closeDb, recordApiMetric } from "@/lib/db";
+import { clearQuarantineLogs, closeDb, insertQuarantineLog, recordApiMetric } from "@/lib/db";
 import { POST as sanitizePost } from "@/app/api/sanitize/route";
 import { POST as sanitizerPost } from "@/app/api/sanitizer/route";
 import {
   DELETE as quarantineDelete,
   GET as quarantineGet,
 } from "@/app/api/quarantine/route";
-import { collectDiagnostics, GET as diagnosticsGet } from "@/app/api/diagnostics/route";
+import {
+  clearDiagnosticsProbeCache,
+  collectDiagnostics,
+  GET as diagnosticsGet,
+} from "@/app/api/diagnostics/route";
 
 const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), "chainscope-routes-test-"));
 const tempDbPath = path.join(tempDir, "test-chainscope.db");
@@ -23,6 +27,7 @@ beforeEach(() => {
   process.env.CHAINSCOPE_DB_PATH = tempDbPath;
   closeDb();
   clearQuarantineLogs();
+  clearDiagnosticsProbeCache();
 });
 
 afterAll(() => {
@@ -309,6 +314,50 @@ describe("/api/diagnostics route handler", () => {
       expect(body.providers.alchemySol.configured).toBe(false);
       expect(body.providers.alchemySol.status).toBe("not configured");
       expect(body.providers.binance.status).toBe("online");
+    } finally {
+      globalThis.fetch = originalFetch;
+    }
+  });
+
+  it("caches the 5 upstream provider probes for 30s while always returning fresh SQLite counts, and supports ?refresh=1", async () => {
+    process.env.ETH_RPC_URL = "https://eth-mainnet.example.com";
+    process.env.SOLANA_RPC_URL = "https://sol-mainnet.example.com";
+
+    const originalFetch = globalThis.fetch;
+    const fetchMock = vi.fn<typeof fetch>(async () =>
+      new Response(JSON.stringify({ jsonrpc: "2.0", id: 1, result: "ok" }), { status: 200 })
+    );
+    globalThis.fetch = fetchMock;
+
+    try {
+      // First request probes all 5 providers
+      const res1 = await diagnosticsGet(new Request("http://localhost:3000/api/diagnostics"));
+      expect(res1.status).toBe(200);
+      const body1 = await res1.json();
+      expect(body1.probesCached).toBe(false);
+      expect(body1.quarantine.quarantinedCount).toBe(0);
+      expect(fetchMock).toHaveBeenCalledTimes(5);
+
+      // Mutate SQLite directly without ?refresh=1
+      insertQuarantineLog({ bad: "cache-test" }, "test reason");
+
+      // Second request within 30s reuses cached upstream probes (still 5 calls) but sees new SQLite count
+      const res2 = await diagnosticsGet(new Request("http://localhost:3000/api/diagnostics"));
+      expect(res2.status).toBe(200);
+      const body2 = await res2.json();
+      expect(body2.probesCached).toBe(true);
+      expect(body2.quarantine.quarantinedCount).toBe(1);
+      expect(fetchMock).toHaveBeenCalledTimes(5);
+
+      // Explicit ?refresh=1 bypasses the 30s probe cache and re-probes all 5 providers
+      const res3 = await diagnosticsGet(
+        new Request("http://localhost:3000/api/diagnostics?refresh=1")
+      );
+      expect(res3.status).toBe(200);
+      const body3 = await res3.json();
+      expect(body3.probesCached).toBe(false);
+      expect(body3.quarantine.quarantinedCount).toBe(1);
+      expect(fetchMock).toHaveBeenCalledTimes(10);
     } finally {
       globalThis.fetch = originalFetch;
     }

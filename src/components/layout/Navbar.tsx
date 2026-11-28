@@ -185,7 +185,7 @@ export function Navbar(): React.JSX.Element {
           {chimeEnabled ? <Volume2 className="w-4 h-4" /> : <VolumeX className="w-4 h-4" />}
         </button>
 
-        {/* Live Simulation Button */}
+        {/* Live Sync & Probe Trigger Button */}
         <Magnetic intensity={0.15}>
           <button
             type="button"
@@ -193,7 +193,7 @@ export function Navbar(): React.JSX.Element {
             className="flex items-center space-x-1.5 px-3 py-1.5 rounded-xl bg-[#6b9e75] hover:bg-[#6b9e75]/90 text-[#ffffff] font-semibold text-xs border border-[#6b9e75] shadow-xs transition-all cursor-pointer"
           >
             <Play className="w-3.5 h-3.5 fill-current" />
-            <span>Simulate</span>
+            <span>Live Sync</span>
           </button>
         </Magnetic>
       </div>

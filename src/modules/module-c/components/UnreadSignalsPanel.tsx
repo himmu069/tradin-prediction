@@ -1,18 +1,16 @@
 "use client";
 
-import React, { useState, useEffect, useRef } from "react";
+import React, { useState, useEffect, useRef, useCallback } from "react";
 import { useRouter } from "next/navigation";
 import { useChainScope } from "@/utils/store";
 import {
   Bell,
   Check,
   CheckCheck,
-  ExternalLink,
   Copy,
   X,
-  Zap,
-  TrendingUp,
   ArrowUpRight,
+  RefreshCw,
 } from "lucide-react";
 import { WhaleSignal } from "@/types";
 import { formatUsd, truncate, formatRelativeTime } from "@/utils/formatters";
@@ -20,35 +18,64 @@ import { formatUsd, truncate, formatRelativeTime } from "@/utils/formatters";
 export interface UnreadSignalsPanelProps {
   isOpen: boolean;
   onClose: () => void;
-  signals: WhaleSignal[];
-  onMarkAllRead: () => void;
-  onToggleSignalRead: (id: string) => void;
+  signals?: WhaleSignal[];
+  onMarkAllRead?: () => void | Promise<void>;
+  onToggleSignalRead?: (id: string) => void | Promise<void>;
+  onSignalsSynced?: (signals: WhaleSignal[], unreadCount: number) => void;
 }
 
-type FilterCategory = "All" | "Accumulation" | "DEX Swaps" | "CEX Outflow";
+type FilterCategory = "All" | "Ethereum" | "Solana" | "DEX Swaps";
 
 export function UnreadSignalsPanel({
   isOpen,
   onClose,
-  signals,
+  signals: propSignals,
   onMarkAllRead,
   onToggleSignalRead,
+  onSignalsSynced,
 }: UnreadSignalsPanelProps) {
   const router = useRouter();
-  const { setSelectedWalletAddress, setAutoAnalyze, setActiveChain } = useChainScope();
+  const { setSelectedWalletAddress, setAutoAnalyze, setActiveChain, setUnreadSignalsCount } =
+    useChainScope();
   const [activeFilter, setActiveFilter] = useState<FilterCategory>("All");
   const [copiedId, setCopiedId] = useState<string | null>(null);
+  const [liveSignals, setLiveSignals] = useState<WhaleSignal[]>(propSignals ?? []);
+  const [loading, setLoading] = useState<boolean>(false);
+  const [error, setError] = useState<string | null>(null);
   const panelRef = useRef<HTMLDivElement | null>(null);
 
-  const handleProfile = (targetAddress: string) => {
-    onClose();
-    const isEth = targetAddress.startsWith("0x");
-    const targetChain = isEth ? "ethereum" : "solana";
-    setSelectedWalletAddress(targetAddress);
-    setAutoAnalyze(true);
-    setActiveChain(targetChain);
-    router.push(`/profiler?address=${encodeURIComponent(targetAddress)}`);
-  };
+  useEffect(() => {
+    if (propSignals) {
+      setLiveSignals(propSignals);
+    }
+  }, [propSignals]);
+
+  const fetchLiveTransfers = useCallback(async () => {
+    setLoading(true);
+    setError(null);
+    try {
+      const res = await fetch("/api/transfers?limit=100", { cache: "no-store" });
+      const json = (await res.json().catch(() => null)) as
+        | { ok?: boolean; signals?: WhaleSignal[]; unreadCount?: number; message?: string }
+        | null;
+      if (!res.ok || !json?.ok || !Array.isArray(json.signals)) {
+        throw new Error(json?.message ?? `Failed to load alerts (HTTP ${res.status})`);
+      }
+      setLiveSignals(json.signals);
+      const unread = json.unreadCount ?? json.signals.filter((s) => !s.isRead).length;
+      setUnreadSignalsCount(unread);
+      onSignalsSynced?.(json.signals, unread);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Failed to load SQLite alerts");
+    } finally {
+      setLoading(false);
+    }
+  }, [onSignalsSynced, setUnreadSignalsCount]);
+
+  useEffect(() => {
+    if (!isOpen) return;
+    void fetchLiveTransfers();
+  }, [isOpen, fetchLiveTransfers]);
 
   useEffect(() => {
     if (!isOpen) return;
@@ -75,42 +102,70 @@ export function UnreadSignalsPanel({
     };
   }, [isOpen, onClose]);
 
+  const handleProfile = (targetAddress: string) => {
+    onClose();
+    const isEth = targetAddress.startsWith("0x");
+    const targetChain = isEth ? "ethereum" : "solana";
+    setSelectedWalletAddress(targetAddress);
+    setAutoAnalyze(true);
+    setActiveChain(targetChain);
+    router.push(`/profiler?address=${encodeURIComponent(targetAddress)}`);
+  };
+
+  const handleMarkAll = async () => {
+    if (onMarkAllRead) {
+      await onMarkAllRead();
+      return;
+    }
+    try {
+      const res = await fetch("/api/transfers", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ markAll: true, isRead: true }),
+      });
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      await fetchLiveTransfers();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Failed to mark alerts read");
+    }
+  };
+
+  const handleToggleSingle = async (signal: WhaleSignal) => {
+    if (onToggleSignalRead) {
+      await onToggleSignalRead(signal.id);
+      return;
+    }
+    try {
+      const res = await fetch("/api/transfers", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ id: signal.id, isRead: !signal.isRead }),
+      });
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      await fetchLiveTransfers();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Failed to toggle alert read status");
+    }
+  };
+
   if (!isOpen) return null;
 
   const handleCopy = (e: React.MouseEvent, text: string, id: string) => {
     e.stopPropagation();
-    navigator.clipboard.writeText(text);
+    void navigator.clipboard?.writeText(text);
     setCopiedId(id);
     setTimeout(() => setCopiedId(null), 1800);
   };
 
+  const signals = propSignals ?? liveSignals;
   const unreadCount = signals.filter((s) => !s.isRead).length;
 
   const filteredSignals = signals.filter((s) => {
     if (activeFilter === "All") return true;
-    if (activeFilter === "Accumulation") {
-      return (
-        s.category === "Accumulation" ||
-        s.severityTag === "Aggressive Inflow" ||
-        s.severityTag === "Liquidity Add" ||
-        s.eventType === "POOL"
-      );
-    }
-    if (activeFilter === "DEX Swaps") {
-      return (
-        s.category === "DEX Swaps" ||
-        s.severityTag === "DEX Swap" ||
-        s.eventType === "SWAP"
-      );
-    }
-    if (activeFilter === "CEX Outflow") {
-      return (
-        s.category === "CEX Outflow" ||
-        s.severityTag === "CEX Outflow" ||
-        (s.eventType === "TRANSFER" && s.entityLabel.includes("Binance")) ||
-        s.entityLabel.includes("Kraken")
-      );
-    }
+    const isEth = s.chain === "ethereum" || s.address.startsWith("0x");
+    if (activeFilter === "Ethereum") return isEth;
+    if (activeFilter === "Solana") return !isEth;
+    if (activeFilter === "DEX Swaps") return s.eventType === "SWAP";
     return true;
   });
 
@@ -138,7 +193,7 @@ export function UnreadSignalsPanel({
                 <Bell className="w-3.5 h-3.5" />
               </div>
               <h3 className="text-sm font-bold text-[#101912] tracking-tight flex items-center gap-2">
-                Whale Alert Signals
+                SQLite Alert Signals
                 {unreadCount > 0 ? (
                   <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-[#6b9e75] text-[#ffffff]">
                     {unreadCount} New
@@ -152,10 +207,19 @@ export function UnreadSignalsPanel({
             </div>
 
             <div className="flex items-center space-x-2">
+              <button
+                type="button"
+                onClick={() => void fetchLiveTransfers()}
+                className="p-1 rounded-lg text-[#8aa2b2] hover:text-[#101912] hover:bg-[#b2c8cd]/20 transition-colors cursor-pointer"
+                title="Refresh alerts from SQLite"
+                aria-label="Refresh alerts"
+              >
+                <RefreshCw className={`w-3.5 h-3.5 ${loading ? "animate-spin" : ""}`} />
+              </button>
               {unreadCount > 0 && (
                 <button
                   type="button"
-                  onClick={onMarkAllRead}
+                  onClick={() => void handleMarkAll()}
                   className="px-2.5 py-1 rounded-lg bg-[#f6f9f6] hover:bg-[#b2c8cd]/20 text-[#6b9e75] border border-[#b2c8cd] text-[11px] font-semibold transition-all cursor-pointer flex items-center gap-1"
                 >
                   <CheckCheck className="w-3 h-3 text-[#6b9e75]" />
@@ -173,9 +237,8 @@ export function UnreadSignalsPanel({
             </div>
           </div>
 
-          {/* Quick Filter Chips */}
           <div className="flex items-center gap-1.5 overflow-x-auto scrollbar-none pt-0.5 text-xs">
-            {(["All", "Accumulation", "DEX Swaps", "CEX Outflow"] as FilterCategory[]).map(
+            {(["All", "Ethereum", "Solana", "DEX Swaps"] as FilterCategory[]).map(
               (category) => {
                 const isActive = activeFilter === category;
                 return (
@@ -197,12 +260,24 @@ export function UnreadSignalsPanel({
           </div>
         </div>
 
-        {/* Signals List */}
+        {error && (
+          <div role="alert" className="mt-2 p-2.5 rounded-xl bg-[#fee2e2] border border-[#ef4444] text-[#991b1b] text-xs flex items-center justify-between gap-2">
+            <span>{error}</span>
+            <button
+              type="button"
+              onClick={() => void fetchLiveTransfers()}
+              className="px-2 py-1 rounded bg-[#991b1b] text-white font-semibold text-[11px] cursor-pointer"
+            >
+              Retry
+            </button>
+          </div>
+        )}
+
         <div className="flex-1 overflow-y-auto pt-3 space-y-2 pr-0.5">
           {filteredSignals.length === 0 ? (
             <div className="py-12 text-center space-y-2">
               <p className="text-xs font-semibold text-[#8aa2b2]">
-                No active signals under &quot;{activeFilter}&quot;
+                {loading ? "Loading SQLite alerts..." : `No persisted alerts under "${activeFilter}".`}
               </p>
             </div>
           ) : (
@@ -230,7 +305,7 @@ export function UnreadSignalsPanel({
 
                       <div className="text-right shrink-0 font-mono">
                         <span className="text-xs font-black text-[#6b9e75]">
-                          +{formatUsd(signal.amountUsd)}
+                          {signal.amountUsd !== null ? `+${formatUsd(signal.amountUsd)}` : signal.tokenAmount}
                         </span>
                       </div>
                     </div>
@@ -264,16 +339,17 @@ export function UnreadSignalsPanel({
                         }}
                         className="inline-flex items-center gap-0.5 px-2 py-0.5 rounded-lg bg-[#6b9e75]/15 hover:bg-[#6b9e75] text-[#6b9e75] hover:text-[#ffffff] border border-[#6b9e75]/30 text-[10px] font-semibold transition-all cursor-pointer"
                       >
-                        <span>Profile &nearr;</span>
+                        <span>Profile ↗</span>
+                        <ArrowUpRight className="w-3 h-3" />
                       </button>
 
                       <button
                         type="button"
-                        onClick={() => onToggleSignalRead(signal.id)}
+                        onClick={() => void handleToggleSingle(signal)}
                         className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[10px] font-medium text-[#8aa2b2] hover:text-[#101912] cursor-pointer"
                       >
                         <Check className={`w-3 h-3 ${signal.isRead ? "text-[#6b9e75]" : "text-[#8aa2b2]"}`} />
-                        <span>{!signal.isRead ? "Dismiss" : "Read"}</span>
+                        <span>{!signal.isRead ? "Mark Read" : "Read"}</span>
                       </button>
                     </div>
                   </div>

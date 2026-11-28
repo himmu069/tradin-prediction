@@ -1,4 +1,7 @@
-export function formatUsd(amount: number): string {
+export function formatUsd(amount: number | null | undefined): string {
+  if (amount === null || amount === undefined || !Number.isFinite(amount)) {
+    return "N/A";
+  }
   return "$" + Math.round(amount).toLocaleString("en-US");
 }
 

@@ -1,8 +1,11 @@
 export interface WatchedEntity {
   id: string;
   address: string;
+  chain?: "ethereum" | "solana";
   label: string;
   minThreshold: number;
+  minUsd?: number;
+  tokenFilter?: string | null;
   tokens: string[];
   eventTypes: string[];
   createdAt: number;
@@ -12,12 +15,14 @@ export type WhaleEventType = "SWAP" | "TRANSFER" | "POOL";
 
 export interface WhaleSignal {
   id: string;
+  chain?: "ethereum" | "solana";
   eventType: WhaleEventType;
   entityLabel: string;
   address: string;
   walletAddress?: string;
   token: string;
-  amountUsd: number;
+  amountNative?: number | null;
+  amountUsd: number | null;
   tokenAmount: string;
   txHash: string;
   timestamp: number;
@@ -27,24 +32,14 @@ export interface WhaleSignal {
   explorerUrl?: string;
 }
 
-export interface AssetInfo {
-  name: string;
-  basePrice: number;
-  decimals: number;
-  change24h: number;
-  vol24h: string;
-  high24h: number;
-  low24h: number;
-  badge: string;
-}
-
 export interface CandleDataPoint {
+  timestamp: number;
   time: string;
   open: number;
   high: number;
   low: number;
   close: number;
   vol: number;
+  quoteVolume: number;
   ema: number;
 }
-

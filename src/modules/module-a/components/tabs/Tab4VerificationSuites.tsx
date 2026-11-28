@@ -6,6 +6,10 @@ import type { DiagnosticsSummary } from "../TestingErrorTerminal";
 
 export interface Tab4Props {
   apiUrl: string;
+  sharedDiagnostics?: DiagnosticsSummary | null;
+  sharedLoading?: boolean;
+  sharedError?: string | null;
+  onRefreshProbes?: () => Promise<void>;
 }
 
 const VERIFICATION_COMMANDS = [
@@ -15,33 +19,59 @@ const VERIFICATION_COMMANDS = [
   { label: "Run ESLint Static Verification", cmd: "npm run lint" },
 ];
 
-export function Tab4VerificationSuites({ apiUrl }: Tab4Props): React.JSX.Element {
-  const [diag, setDiag] = useState<DiagnosticsSummary | null>(null);
-  const [loading, setLoading] = useState<boolean>(false);
-  const [error, setError] = useState<string | null>(null);
+export function Tab4VerificationSuites({
+  apiUrl,
+  sharedDiagnostics,
+  sharedLoading,
+  sharedError,
+  onRefreshProbes,
+}: Tab4Props): React.JSX.Element {
+  const isControlled = sharedDiagnostics !== undefined;
+  const [localDiag, setLocalDiag] = useState<DiagnosticsSummary | null>(null);
+  const [localLoading, setLocalLoading] = useState<boolean>(false);
+  const [localError, setLocalError] = useState<string | null>(null);
   const [copiedCmd, setCopiedCmd] = useState<string | null>(null);
 
-  const runLiveHealthChecks = useCallback(async (): Promise<void> => {
-    setLoading(true);
-    setError(null);
+  const runLiveHealthChecks = useCallback(async (forceRefresh = true): Promise<void> => {
+    if (onRefreshProbes) {
+      setLocalLoading(true);
+      try {
+        await onRefreshProbes();
+      } finally {
+        setLocalLoading(false);
+      }
+      return;
+    }
+
+    setLocalLoading(true);
+    setLocalError(null);
     try {
-      const res = await fetch(`${apiUrl}/api/diagnostics`, { cache: "no-store" });
+      const endpoint = forceRefresh
+        ? `${apiUrl}/api/diagnostics?refresh=1`
+        : `${apiUrl}/api/diagnostics`;
+      const res = await fetch(endpoint, { cache: "no-store" });
       if (!res.ok) {
         const errJson = (await res.json().catch(() => null)) as { message?: string } | null;
         throw new Error(errJson?.message ?? `Diagnostics HTTP ${res.status}`);
       }
       const data = (await res.json()) as DiagnosticsSummary;
-      setDiag(data);
+      setLocalDiag(data);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to run live health probes");
+      setLocalError(err instanceof Error ? err.message : "Failed to run live health probes");
     } finally {
-      setLoading(false);
+      setLocalLoading(false);
     }
-  }, [apiUrl]);
+  }, [apiUrl, onRefreshProbes]);
 
   useEffect(() => {
-    void runLiveHealthChecks();
-  }, [runLiveHealthChecks]);
+    if (!isControlled) {
+      void runLiveHealthChecks(false);
+    }
+  }, [isControlled, runLiveHealthChecks]);
+
+  const diag = isControlled ? sharedDiagnostics : localDiag;
+  const loading = localLoading || Boolean(sharedLoading && !diag);
+  const error = sharedError ?? localError;
 
   const handleCopy = async (cmd: string): Promise<void> => {
     try {
@@ -62,7 +92,7 @@ export function Tab4VerificationSuites({ apiUrl }: Tab4Props): React.JSX.Element
         </div>
 
         <div style={{ display: "flex", gap: 10, alignItems: "center", marginBottom: 14, flexWrap: "wrap" }}>
-          <Btn onClick={runLiveHealthChecks} loading={loading} label="Run Live Health Probes" />
+          <Btn onClick={() => void runLiveHealthChecks(true)} loading={loading} label="Run Live Health Probes" />
           {diag?.healthSummary && (
             <span style={{ fontSize: 12, fontWeight: 700, color: "#101912" }}>
               Score: {diag.healthSummary.scorePercent}% ({diag.healthSummary.passedChecks}/
@@ -74,7 +104,7 @@ export function Tab4VerificationSuites({ apiUrl }: Tab4Props): React.JSX.Element
         {error && (
           <div role="alert" style={{ padding: "10px 12px", borderRadius: 8, background: "#fee2e2", border: "1px solid #ef4444", color: "#991b1b", fontSize: 13, marginBottom: 12, display: "flex", justifyContent: "space-between", alignItems: "center" }}>
             <span>{error}</span>
-            <Btn onClick={runLiveHealthChecks} label="Retry" variant="secondary" />
+            <Btn onClick={() => void runLiveHealthChecks(true)} label="Retry" variant="secondary" />
           </div>
         )}
 

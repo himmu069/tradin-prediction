@@ -5,6 +5,8 @@ import {
   getRecentApiMetrics,
 } from "@/lib/db";
 
+export const dynamic = "force-dynamic";
+
 export interface RadarEvent {
   id: string;
   timestamp: string;
@@ -96,12 +98,15 @@ export async function GET(req: NextRequest): Promise<NextResponse> {
               (e.type && e.type.toUpperCase() === categoryParam)
           );
 
-    return NextResponse.json({
-      success: true,
-      totalCount: filtered.length,
-      events: filtered.slice(0, limit),
-      timestamp: new Date().toISOString(),
-    });
+    return NextResponse.json(
+      {
+        success: true,
+        totalCount: filtered.length,
+        events: filtered.slice(0, limit),
+        timestamp: new Date().toISOString(),
+      },
+      { headers: { "Cache-Control": "no-store, no-cache, must-revalidate, max-age=0" } }
+    );
   } catch (err) {
     return NextResponse.json(
       {

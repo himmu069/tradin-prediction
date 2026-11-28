@@ -110,9 +110,12 @@ export function TestingErrorTerminal({
   const [diagLoading, setDiagLoading] = useState<boolean>(true);
   const [diagError, setDiagError] = useState<string | null>(null);
 
-  const fetchDiag = useCallback(async (): Promise<void> => {
+  const fetchDiag = useCallback(async (forceRefresh = false): Promise<void> => {
     try {
-      const res = await fetch(`${apiUrl}/api/diagnostics`, { cache: "no-store" });
+      const endpoint = forceRefresh
+        ? `${apiUrl}/api/diagnostics?refresh=1`
+        : `${apiUrl}/api/diagnostics`;
+      const res = await fetch(endpoint, { cache: "no-store" });
       if (!res.ok) {
         const errJson = (await res.json().catch(() => null)) as { message?: string } | null;
         throw new Error(errJson?.message ?? `Diagnostics HTTP ${res.status}`);
@@ -133,16 +136,18 @@ export function TestingErrorTerminal({
     let active = true;
     const load = async () => {
       if (!active) return;
-      await fetchDiag();
+      await fetchDiag(false);
     };
     const handleRefresh = () => {
-      if (active) void fetchDiag();
+      if (active) void fetchDiag(false);
     };
     void load();
     window.addEventListener("chainscope:diagnostics-refresh", handleRefresh);
     const id = setInterval(() => {
-      if (active) void fetchDiag();
-    }, 10000);
+      if (active && !(typeof document !== "undefined" && document.hidden)) {
+        void fetchDiag(false);
+      }
+    }, 30000);
     return () => {
       active = false;
       window.removeEventListener("chainscope:diagnostics-refresh", handleRefresh);
@@ -322,7 +327,13 @@ export function TestingErrorTerminal({
           <Tab1RateLimiting apiUrl={apiUrl} />
           <Tab2Sanitation apiUrl={apiUrl} />
           <Tab3Volatility apiUrl={apiUrl} />
-          <Tab4VerificationSuites apiUrl={apiUrl} />
+          <Tab4VerificationSuites
+            apiUrl={apiUrl}
+            sharedDiagnostics={diagnostics}
+            sharedError={diagError}
+            sharedLoading={diagLoading}
+            onRefreshProbes={() => fetchDiag(true)}
+          />
           <Tab5Usability apiUrl={apiUrl} />
         </TransitionPanel>
       </main>

@@ -2,7 +2,7 @@ import * as fs from "node:fs";
 import * as os from "node:os";
 import * as path from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
-import type { DatabaseSync } from "node:sqlite";
+import { DatabaseSync } from "node:sqlite";
 import {
   checkDatabaseHealth,
   clearAlertEvents,
@@ -18,9 +18,12 @@ import {
   getRecentApiMetrics,
   getWatchedWallet,
   getWatchedWallets,
+  getStoredAlertTxHashesForWallet,
   insertAlertEvent,
+  insertAlertEventIfNew,
   insertQuarantineLog,
   markAlertEventRead,
+  markAllAlertEventsRead,
   recordApiMetric,
   upsertWatchedWallet,
 } from "@/lib/db";
@@ -175,6 +178,95 @@ describe("src/lib/db.ts SQLite layer", () => {
     expect(getAlertEvents({ unreadOnly: true }, db)).toHaveLength(0);
     expect(clearAlertEvents(db)).toBe(1);
     expect(getAlertEvents({}, db)).toHaveLength(0);
+  });
+
+  it("enforces composite alert uniqueness per (wallet_address, tx_hash, token_symbol) and migrates legacy schemas", () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "chainscope-db-migrate-"));
+    tempDirs.push(dir);
+    const legacyPath = path.join(dir, "legacy.db");
+
+    // Seed a legacy DB having UNIQUE(tx_hash) alone
+    const rawLegacy = new DatabaseSync(legacyPath);
+    rawLegacy.exec(`
+      CREATE TABLE alert_events (
+        id TEXT PRIMARY KEY,
+        wallet_address TEXT,
+        chain TEXT,
+        tx_hash TEXT UNIQUE,
+        event_type TEXT,
+        token_symbol TEXT,
+        amount_native REAL,
+        amount_usd REAL,
+        timestamp TEXT,
+        is_read INTEGER DEFAULT 0
+      );
+      INSERT INTO alert_events (id, wallet_address, chain, tx_hash, event_type, token_symbol, amount_native, amount_usd, timestamp, is_read)
+      VALUES ('leg-1', '0x1111111111111111111111111111111111111111', 'ethereum', '0xshared', 'TRANSFER', 'ETH', 2, 5000, '2026-01-01T00:00:00.000Z', 0);
+    `);
+    rawLegacy.close();
+
+    // Open via createDatabase -> should migrate preserving existing rows and enabling composite keys
+    const migrated = createDatabase(legacyPath);
+    openDbs.push(migrated);
+
+    // Same tx_hash for a SECOND wallet must insert cleanly
+    const secondWalletInsert = insertAlertEventIfNew(
+      {
+        id: "leg-2",
+        walletAddress: "0x2222222222222222222222222222222222222222",
+        chain: "ethereum",
+        txHash: "0xshared",
+        eventType: "TRANSFER",
+        tokenSymbol: "ETH",
+        amountNative: 2,
+        amountUsd: 5000,
+      },
+      migrated
+    );
+    expect(secondWalletInsert.inserted).toBe(true);
+
+    // Same tx_hash and SAME wallet for a DIFFERENT token must also insert cleanly
+    const secondTokenInsert = insertAlertEventIfNew(
+      {
+        id: "leg-3",
+        walletAddress: "0x1111111111111111111111111111111111111111",
+        chain: "ethereum",
+        txHash: "0xshared",
+        eventType: "SWAP",
+        tokenSymbol: "USDC",
+        amountNative: 5000,
+        amountUsd: 5000,
+      },
+      migrated
+    );
+    expect(secondTokenInsert.inserted).toBe(true);
+
+    // Exact duplicate tuple (wallet, tx_hash, token) is ignored
+    const duplicateInsert = insertAlertEventIfNew(
+      {
+        id: "leg-3-dup",
+        walletAddress: "0x1111111111111111111111111111111111111111",
+        chain: "ethereum",
+        txHash: "0xshared",
+        eventType: "SWAP",
+        tokenSymbol: "USDC",
+        amountNative: 5000,
+        amountUsd: 5000,
+      },
+      migrated
+    );
+    expect(duplicateInsert.inserted).toBe(false);
+
+    expect(getAlertEvents({}, migrated)).toHaveLength(3);
+    const storedHashes = getStoredAlertTxHashesForWallet(
+      "0x1111111111111111111111111111111111111111",
+      "ethereum",
+      migrated
+    );
+    expect(storedHashes.has("0xshared")).toBe(true);
+
+    expect(markAllAlertEventsRead(true, undefined, migrated)).toBe(3);
+    expect(getAlertEvents({ unreadOnly: true }, migrated)).toHaveLength(0);
   });
 
   it("performs CRUD operations on quarantine_logs and api_metrics", () => {

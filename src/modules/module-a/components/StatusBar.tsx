@@ -77,8 +77,9 @@ export function StatusBar({ apiUrl }: StatusBarProps): React.JSX.Element {
   useEffect((): (() => void) => {
     void load();
     const id = setInterval((): void => {
+      if (typeof document !== "undefined" && document.hidden) return;
       void load();
-    }, 10000);
+    }, 30000);
     return (): void => clearInterval(id);
   }, [load]);
 

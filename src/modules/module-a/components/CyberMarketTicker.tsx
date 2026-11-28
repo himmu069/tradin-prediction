@@ -98,7 +98,10 @@ export function CyberMarketTicker({ apiUrl }: MarketTickerProps): React.JSX.Elem
 
   useEffect((): (() => void) => {
     void updateTickers();
-    const interval = setInterval(() => void updateTickers(), 15000);
+    const interval = setInterval(() => {
+      if (typeof document !== "undefined" && document.hidden) return;
+      void updateTickers();
+    }, 30000);
     return (): void => clearInterval(interval);
   }, [updateTickers]);
 

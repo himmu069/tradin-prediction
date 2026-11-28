@@ -32,7 +32,7 @@ export function ChainScopeProvider({ children }: { children: React.ReactNode }) 
   const [isSidebarOpen, setIsSidebarOpen] = useState<boolean>(false);
   const [chimeEnabled, setChimeEnabled] = useState<boolean>(true);
   const [simModalOpen, setSimModalOpen] = useState<boolean>(false);
-  const [unreadSignalsCount, setUnreadSignalsCount] = useState<number>(9);
+  const [unreadSignalsCount, setUnreadSignalsCount] = useState<number>(0);
   const [selectedWalletAddress, setSelectedWalletAddress] = useState<string | null>(null);
   const [autoAnalyze, setAutoAnalyze] = useState<boolean>(false);
 

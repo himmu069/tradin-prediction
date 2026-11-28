@@ -33,7 +33,7 @@ export interface DiagnosticsCardProps {
 
 export const DiagnosticsCard: React.FC<DiagnosticsCardProps> = ({
   apiUrl = "",
-  refreshIntervalMs = 10000,
+  refreshIntervalMs = 30000,
 }) => {
   const [data, setData] = useState<DiagnosticsData | null>(null);
   const [lastRefreshed, setLastRefreshed] = useState<string>("");
@@ -57,6 +57,7 @@ export const DiagnosticsCard: React.FC<DiagnosticsCardProps> = ({
   useEffect(() => {
     void fetchDiagnostics();
     const interval = setInterval(() => {
+      if (typeof document !== "undefined" && document.hidden) return;
       void fetchDiagnostics();
     }, refreshIntervalMs);
     return () => clearInterval(interval);

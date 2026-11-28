@@ -62,9 +62,47 @@ const CATEGORY_COLORS: Record<EventCategory, string> = {
   ALERT: "#101912",
 };
 
+const EVENTS_POLL_MS = 15_000;
+const EVENTS_COALESCE_MS = 2_000;
+
+let inFlightEventsFetch: {
+  url: string;
+  promise: Promise<RadarEvent[]>;
+  startedAt: number;
+} | null = null;
+
+async function fetchEventsDeduplicated(url: string): Promise<RadarEvent[]> {
+  const now = Date.now();
+  if (
+    inFlightEventsFetch &&
+    inFlightEventsFetch.url === url &&
+    now - inFlightEventsFetch.startedAt < EVENTS_COALESCE_MS
+  ) {
+    return inFlightEventsFetch.promise;
+  }
+
+  const promise = (async () => {
+    const res = await fetch(url, { cache: "no-store" });
+    if (!res.ok) {
+      throw new Error(`Events API returned HTTP ${res.status}`);
+    }
+    const json = (await res.json()) as { events?: RadarEvent[] };
+    return Array.isArray(json.events) ? json.events : [];
+  })().finally(() => {
+    setTimeout(() => {
+      if (inFlightEventsFetch?.url === url) {
+        inFlightEventsFetch = null;
+      }
+    }, EVENTS_COALESCE_MS);
+  });
+
+  inFlightEventsFetch = { url, promise, startedAt: now };
+  return promise;
+}
+
 /**
  * Honest SQLite-backed Event Terminal.
- * Polls `/api/events` (metrics, quarantine logs, and alerts) with zero synthetic ticks.
+ * Polls `/api/events` (metrics, quarantine logs, and alerts) with in-flight deduplication and 15s cadence.
  */
 export function EventTerminal({ apiUrl }: EventTerminalProps): React.JSX.Element {
   const [events, setEvents] = useState<RadarEvent[]>([]);
@@ -76,12 +114,8 @@ export function EventTerminal({ apiUrl }: EventTerminalProps): React.JSX.Element
 
   const fetchEvents = useCallback(async (): Promise<void> => {
     try {
-      const res = await fetch(`${apiUrl}/api/events?limit=80`, { cache: "no-store" });
-      if (!res.ok) {
-        throw new Error(`Events API returned HTTP ${res.status}`);
-      }
-      const json = (await res.json()) as { events?: RadarEvent[] };
-      setEvents(Array.isArray(json.events) ? json.events : []);
+      const list = await fetchEventsDeduplicated(`${apiUrl}/api/events?limit=80`);
+      setEvents(list);
       setError(null);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Failed to load event logs");
@@ -92,8 +126,9 @@ export function EventTerminal({ apiUrl }: EventTerminalProps): React.JSX.Element
     if (isPaused) return () => {};
     void fetchEvents();
     const interval = setInterval((): void => {
+      if (typeof document !== "undefined" && document.hidden) return;
       void fetchEvents();
-    }, 5000);
+    }, EVENTS_POLL_MS);
     return (): void => clearInterval(interval);
   }, [fetchEvents, isPaused]);
 

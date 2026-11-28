@@ -1,144 +1,180 @@
 "use client";
 
 import React, { useState } from "react";
-import { X, Play, Zap, ShieldAlert, AlertTriangle, RefreshCw, CheckCircle2 } from "lucide-react";
+import { X, RefreshCw, CheckCircle2, AlertTriangle, Activity, Radio } from "lucide-react";
 import { useChainScope } from "@/utils/store";
 import { playChime } from "@/utils/audio";
 
 export function SimulationModal(): React.JSX.Element | null {
   const { simModalOpen, setSimModalOpen, chimeEnabled } = useChainScope();
-  const [runningSim, setRunningSim] = useState<string | null>(null);
-  const [successMsg, setSuccessMsg] = useState<string | null>(null);
+  const [runningTask, setRunningTask] = useState<string | null>(null);
+  const [statusMsg, setStatusMsg] = useState<string | null>(null);
+  const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
   if (!simModalOpen) return null;
 
-  const triggerScenario = async (scenario: string, name: string) => {
-    setRunningSim(scenario);
-    setSuccessMsg(null);
-
-    if (chimeEnabled) {
-      playChime(1046.5, 0.2);
-    }
+  const runWatchlistSync = async () => {
+    setRunningTask("sync");
+    setStatusMsg(null);
+    setErrorMsg(null);
 
     try {
-      await fetch('/api/volatility', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ scenario }),
-      }).catch(() => {});
+      const res = await fetch("/api/watch/sync", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({}),
+        cache: "no-store",
+      });
+      const json = (await res.json().catch(() => null)) as
+        | {
+            ok?: boolean;
+            walletsSynced?: number;
+            newAlertsCount?: number;
+            syncedAt?: string;
+            error?: string;
+          }
+        | null;
 
-      setTimeout(() => {
-        setRunningSim(null);
-        setSuccessMsg(`Simulated "${name}" broadcasted across all modules!`);
-        setTimeout(() => setSuccessMsg(null), 3000);
-      }, 700);
-    } catch {
-      setRunningSim(null);
+      if (!res.ok || !json?.ok) {
+        throw new Error(json?.error ?? `Watchlist sync failed with HTTP ${res.status}`);
+      }
+
+      if (chimeEnabled && (json.newAlertsCount ?? 0) > 0) {
+        playChime(1046.5, 0.2);
+      }
+
+      if (typeof window !== "undefined") {
+        window.dispatchEvent(new Event("chainscope:watchlist-refresh"));
+      }
+
+      setStatusMsg(
+        `Synced ${json.walletsSynced ?? 0} watched wallet(s); detected ${json.newAlertsCount ?? 0} new alert(s).`
+      );
+    } catch (err) {
+      setErrorMsg(err instanceof Error ? err.message : "On-chain sync failed");
+    } finally {
+      setRunningTask(null);
+    }
+  };
+
+  const runFreshProbes = async () => {
+    setRunningTask("diagnostics");
+    setStatusMsg(null);
+    setErrorMsg(null);
+
+    try {
+      const res = await fetch("/api/diagnostics?refresh=1", { cache: "no-store" });
+      const json = (await res.json().catch(() => null)) as
+        | {
+            healthSummary?: { passedChecks?: number; totalChecks?: number; status?: string };
+            error?: string;
+            message?: string;
+          }
+        | null;
+
+      if (!res.ok || !json) {
+        throw new Error(json?.message ?? json?.error ?? `Diagnostics HTTP ${res.status}`);
+      }
+
+      if (typeof window !== "undefined") {
+        window.dispatchEvent(new Event("chainscope:diagnostics-refresh"));
+      }
+
+      const summary = json.healthSummary;
+      setStatusMsg(
+        `Live probes complete: ${summary?.passedChecks ?? 0}/${summary?.totalChecks ?? 0} checks passing (${summary?.status ?? "UNKNOWN"}).`
+      );
+    } catch (err) {
+      setErrorMsg(err instanceof Error ? err.message : "Upstream probe refresh failed");
+    } finally {
+      setRunningTask(null);
     }
   };
 
   return (
     <div className="fixed inset-0 z-50 bg-[#101912]/50 backdrop-blur-xs flex items-center justify-center p-4">
       <div className="bg-[#ffffff] border border-[#b2c8cd] rounded-2xl max-w-lg w-full p-6 shadow-xl relative text-[#101912]">
-        {/* Header */}
         <div className="flex items-center justify-between pb-4 border-b border-[#b2c8cd]">
           <div className="flex items-center space-x-2.5">
             <div className="w-8 h-8 rounded-lg bg-[#6b9e75]/15 text-[#6b9e75] border border-[#6b9e75]/30 flex items-center justify-center font-bold">
-              <Play className="w-4 h-4 fill-current" />
+              <RefreshCw className="w-4 h-4" />
             </div>
             <div>
-              <h3 className="font-bold text-base text-[#101912]">Live Platform Simulation Engine</h3>
-              <p className="text-xs text-[#8aa2b2]">Trigger real-time cross-module telemetry &amp; events</p>
+              <h3 className="font-bold text-base text-[#101912]">Live On-Chain Sync &amp; Diagnostics</h3>
+              <p className="text-xs text-[#8aa2b2]">Trigger real RPC polling and SQLite persistence checks</p>
             </div>
           </div>
           <button
             type="button"
             onClick={() => setSimModalOpen(false)}
             className="p-1.5 rounded-lg text-[#8aa2b2] hover:text-[#101912] hover:bg-[#b2c8cd]/20 cursor-pointer transition-colors"
+            aria-label="Close modal"
           >
             <X className="w-5 h-5" />
           </button>
         </div>
 
-        {/* Success Alert */}
-        {successMsg && (
+        {statusMsg && (
           <div className="mt-4 p-3 rounded-xl bg-[#6b9e75]/15 border border-[#6b9e75]/30 text-[#6b9e75] text-xs flex items-center space-x-2">
             <CheckCircle2 className="w-4 h-4 shrink-0 text-[#6b9e75]" />
-            <span>{successMsg}</span>
+            <span>{statusMsg}</span>
           </div>
         )}
 
-        {/* Scenarios Grid */}
+        {errorMsg && (
+          <div role="alert" className="mt-4 p-3 rounded-xl bg-[#fee2e2] border border-[#ef4444] text-[#991b1b] text-xs flex items-center space-x-2">
+            <AlertTriangle className="w-4 h-4 shrink-0" />
+            <span>{errorMsg}</span>
+          </div>
+        )}
+
         <div className="mt-4 space-y-2.5">
-          {/* Scenario 1: Mega Whale Alert */}
           <button
             type="button"
-            disabled={runningSim !== null}
-            onClick={() => triggerScenario("mega_whale", "Mega Whale Transfer")}
-            className="w-full p-3.5 rounded-xl bg-[#f6f9f6] hover:bg-[#b2c8cd]/20 border border-[#b2c8cd] hover:border-[#6b9e75] text-left transition-all flex items-center justify-between group cursor-pointer"
+            disabled={runningTask !== null}
+            onClick={runWatchlistSync}
+            className="w-full p-3.5 rounded-xl bg-[#f6f9f6] hover:bg-[#b2c8cd]/20 border border-[#b2c8cd] hover:border-[#6b9e75] text-left transition-all flex items-center justify-between group cursor-pointer disabled:opacity-60"
           >
             <div className="flex items-center space-x-3">
               <div className="w-9 h-9 rounded-lg bg-[#6b9e75]/15 text-[#6b9e75] border border-[#6b9e75]/30 flex items-center justify-center">
-                <Zap className="w-4 h-4" />
+                <Radio className="w-4 h-4" />
               </div>
               <div>
                 <div className="font-semibold text-xs text-[#101912] group-hover:text-[#6b9e75] transition-colors">
-                  Mega Whale Transfer ($2.5M USDT)
+                  Sync Watched Wallets On-Chain (POST /api/watch/sync)
                 </div>
-                <div className="text-[11px] text-[#8aa2b2]">Fires audio chime, updates radar tape &amp; watchlist log</div>
+                <div className="text-[11px] text-[#8aa2b2]">
+                  Fetches real Ethereum &amp; Solana activity via Alchemy RPC into SQLite alert_events
+                </div>
               </div>
             </div>
-            {runningSim === "mega_whale" ? (
+            {runningTask === "sync" ? (
               <RefreshCw className="w-4 h-4 text-[#6b9e75] animate-spin" />
             ) : (
               <span className="text-xs text-[#8aa2b2] group-hover:text-[#101912]">&rarr;</span>
             )}
           </button>
 
-          {/* Scenario 2: Flash Crash Volatility */}
           <button
             type="button"
-            disabled={runningSim !== null}
-            onClick={() => triggerScenario("flash_crash", "Flash Crash & Circuit Breaker")}
-            className="w-full p-3.5 rounded-xl bg-[#f6f9f6] hover:bg-[#b2c8cd]/20 border border-[#b2c8cd] hover:border-[#6b9e75] text-left transition-all flex items-center justify-between group cursor-pointer"
+            disabled={runningTask !== null}
+            onClick={runFreshProbes}
+            className="w-full p-3.5 rounded-xl bg-[#f6f9f6] hover:bg-[#b2c8cd]/20 border border-[#b2c8cd] hover:border-[#6b9e75] text-left transition-all flex items-center justify-between group cursor-pointer disabled:opacity-60"
           >
             <div className="flex items-center space-x-3">
-              <div className="w-9 h-9 rounded-lg bg-[#8aa2b2]/20 text-[#8aa2b2] border border-[#8aa2b2]/40 flex items-center justify-center">
-                <AlertTriangle className="w-4 h-4" />
+              <div className="w-9 h-9 rounded-lg bg-[#8aa2b2]/20 text-[#101912] border border-[#b2c8cd] flex items-center justify-center">
+                <Activity className="w-4 h-4" />
               </div>
               <div>
                 <div className="font-semibold text-xs text-[#101912] group-hover:text-[#6b9e75] transition-colors">
-                  Flash Crash &amp; Circuit Breaker
+                  Refresh Upstream Provider Probes (?refresh=1)
                 </div>
-                <div className="text-[11px] text-[#8aa2b2]">Trips circuit breaker, backoff timeline &amp; stale cache</div>
+                <div className="text-[11px] text-[#8aa2b2]">
+                  Re-probes Alchemy ETH, Alchemy SOL, Binance, GoPlus, and DexScreener
+                </div>
               </div>
             </div>
-            {runningSim === "flash_crash" ? (
-              <RefreshCw className="w-4 h-4 text-[#8aa2b2] animate-spin" />
-            ) : (
-              <span className="text-xs text-[#8aa2b2] group-hover:text-[#101912]">&rarr;</span>
-            )}
-          </button>
-
-          {/* Scenario 3: Zero-Trust EVM Sanitizer Quarantine */}
-          <button
-            type="button"
-            disabled={runningSim !== null}
-            onClick={() => triggerScenario("malicious_block", "Toxic Block Quarantine")}
-            className="w-full p-3.5 rounded-xl bg-[#f6f9f6] hover:bg-[#b2c8cd]/20 border border-[#b2c8cd] hover:border-[#6b9e75] text-left transition-all flex items-center justify-between group cursor-pointer"
-          >
-            <div className="flex items-center space-x-3">
-              <div className="w-9 h-9 rounded-lg bg-[#6b9e75]/15 text-[#6b9e75] border border-[#6b9e75]/30 flex items-center justify-center">
-                <ShieldAlert className="w-4 h-4" />
-              </div>
-              <div>
-                <div className="font-semibold text-xs text-[#101912] group-hover:text-[#6b9e75] transition-colors">
-                  Toxic Block Quarantine &amp; Sanitizer Test
-                </div>
-                <div className="text-[11px] text-[#8aa2b2]">Pushes bad header block, verifies quarantine log</div>
-              </div>
-            </div>
-            {runningSim === "malicious_block" ? (
+            {runningTask === "diagnostics" ? (
               <RefreshCw className="w-4 h-4 text-[#6b9e75] animate-spin" />
             ) : (
               <span className="text-xs text-[#8aa2b2] group-hover:text-[#101912]">&rarr;</span>
@@ -146,7 +182,6 @@ export function SimulationModal(): React.JSX.Element | null {
           </button>
         </div>
 
-        {/* Footer */}
         <div className="mt-5 pt-3 border-t border-[#b2c8cd] flex justify-end">
           <button
             type="button"

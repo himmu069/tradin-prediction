@@ -5,6 +5,7 @@ import { Layout } from "@/components/layout/Layout";
 import { WalletProfiler } from "@/modules/module-b";
 import { WalletWatchDashboard } from "@/modules/module-c";
 import { TestingErrorTerminal } from "@/modules/module-a";
+import { ContractScreenerPlaceholder } from "@/components/ContractScreenerPlaceholder";
 import { useChainScope } from "@/utils/store";
 import { TransitionPanel } from "@/components/motion-primitives/transition-panel";
 
@@ -28,7 +29,7 @@ function UnifiedDashboardContent() {
         <WalletWatchDashboard hideSidebar />
         <WalletProfiler chain={activeChain} onChainChange={setActiveChain} hideSidebar />
         <TestingErrorTerminal hideHeader />
-        <WalletWatchDashboard hideSidebar />
+        <ContractScreenerPlaceholder />
       </TransitionPanel>
     </Layout>
   );

@@ -40,8 +40,9 @@ export function EventLogPanel({ apiUrl }: EventLogPanelProps): React.JSX.Element
   useEffect((): (() => void) => {
     void load();
     const id = setInterval((): void => {
+      if (typeof document !== "undefined" && document.hidden) return;
       void load();
-    }, 5000);
+    }, 15000);
     return (): void => clearInterval(id);
   }, [load]);
 

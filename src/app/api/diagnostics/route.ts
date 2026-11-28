@@ -21,6 +21,32 @@ export interface ProbeResult {
 }
 
 const PROBE_TIMEOUT_MS = 2500;
+const PROBE_CACHE_TTL_MS = 30_000;
+
+interface ProvidersProbeBundle {
+  alchemyEth: ProbeResult;
+  alchemySol: ProbeResult;
+  binance: ProbeResult;
+  goPlus: ProbeResult;
+  dexScreener: ProbeResult;
+}
+
+interface ProbeCacheState {
+  providers: ProvidersProbeBundle;
+  fetchedAt: number;
+  cachedAtIso: string;
+  envSignature: string;
+}
+
+declare global {
+  var __chainscopeDiagnosticsProbes: ProbeCacheState | undefined;
+  var __chainscopeDiagnosticsProbesInFlight: Promise<ProbeCacheState> | undefined;
+}
+
+export function clearDiagnosticsProbeCache(): void {
+  globalThis.__chainscopeDiagnosticsProbes = undefined;
+  globalThis.__chainscopeDiagnosticsProbesInFlight = undefined;
+}
 
 async function probeHttpGet(
   name: string,
@@ -158,11 +184,37 @@ function resolveAlchemySolUrl(): string | undefined {
   return undefined;
 }
 
+async function runUpstreamProbes(
+  fetcher: typeof fetch,
+  ethUrl: string | undefined,
+  solUrl: string | undefined
+): Promise<ProvidersProbeBundle> {
+  const [alchemyEth, alchemySol, binance, goPlus, dexScreener] = await Promise.all([
+    probeJsonRpc("Alchemy ETH", ethUrl, "eth_blockNumber", [], fetcher),
+    probeJsonRpc("Alchemy SOL", solUrl, "getHealth", [], fetcher),
+    probeHttpGet("Binance Spot", "https://api.binance.com/api/v3/ping", fetcher),
+    probeHttpGet(
+      "GoPlus Security",
+      "https://api.gopluslabs.io/api/v1/supported_chains?name=eth",
+      fetcher
+    ),
+    probeHttpGet(
+      "DexScreener",
+      "https://api.dexscreener.com/latest/dex/tokens/So11111111111111111111111111111111111111112",
+      fetcher
+    ),
+  ]);
+
+  return { alchemyEth, alchemySol, binance, goPlus, dexScreener };
+}
+
 export async function collectDiagnostics(options: {
   db?: DatabaseSync;
   fetcher?: typeof fetch;
+  forceRefresh?: boolean;
 } = {}) {
   const db = options.db ?? getDb();
+  const useSharedProbeCache = !options.fetcher;
   const fetcher = options.fetcher ?? globalThis.fetch;
 
   const dbHealth = checkDatabaseHealth(db);
@@ -172,42 +224,51 @@ export async function collectDiagnostics(options: {
   const memCacheStats = getResilienceCache().stats();
   const rateLimiter = getRateLimiter();
 
-  const [alchemyEth, alchemySol, binance, goPlus, dexScreener] =
-    await Promise.all([
-      probeJsonRpc(
-        "Alchemy ETH",
-        resolveAlchemyEthUrl(),
-        "eth_blockNumber",
-        [],
-        fetcher
-      ),
-      probeJsonRpc(
-        "Alchemy SOL",
-        resolveAlchemySolUrl(),
-        "getHealth",
-        [],
-        fetcher
-      ),
-      probeHttpGet("Binance Spot", "https://api.binance.com/api/v3/ping", fetcher),
-      probeHttpGet(
-        "GoPlus Security",
-        "https://api.gopluslabs.io/api/v1/supported_chains?name=eth",
-        fetcher
-      ),
-      probeHttpGet(
-        "DexScreener",
-        "https://api.dexscreener.com/latest/dex/tokens/So11111111111111111111111111111111111111112",
-        fetcher
-      ),
-    ]);
+  const ethUrl = resolveAlchemyEthUrl();
+  const solUrl = resolveAlchemySolUrl();
+  const envSignature = `${ethUrl ?? ""}|${solUrl ?? ""}`;
 
-  const providers = {
-    alchemyEth,
-    alchemySol,
-    binance,
-    goPlus,
-    dexScreener,
-  };
+  let providers: ProvidersProbeBundle;
+  let probesCached = false;
+  let probesCachedAt: string;
+
+  if (!useSharedProbeCache) {
+    providers = await runUpstreamProbes(fetcher, ethUrl, solUrl);
+    probesCachedAt = new Date().toISOString();
+  } else {
+    const now = Date.now();
+    const cachedSnapshot = globalThis.__chainscopeDiagnosticsProbes;
+    const isFresh =
+      !options.forceRefresh &&
+      cachedSnapshot &&
+      cachedSnapshot.envSignature === envSignature &&
+      now - cachedSnapshot.fetchedAt < PROBE_CACHE_TTL_MS;
+
+    if (isFresh) {
+      providers = cachedSnapshot.providers;
+      probesCached = true;
+      probesCachedAt = cachedSnapshot.cachedAtIso;
+    } else {
+      if (!globalThis.__chainscopeDiagnosticsProbesInFlight || options.forceRefresh) {
+        globalThis.__chainscopeDiagnosticsProbesInFlight = (async () => {
+          const freshProviders = await runUpstreamProbes(fetcher, ethUrl, solUrl);
+          const entry: ProbeCacheState = {
+            providers: freshProviders,
+            fetchedAt: Date.now(),
+            cachedAtIso: new Date().toISOString(),
+            envSignature,
+          };
+          globalThis.__chainscopeDiagnosticsProbes = entry;
+          return entry;
+        })().finally(() => {
+          globalThis.__chainscopeDiagnosticsProbesInFlight = undefined;
+        });
+      }
+      const entry = await globalThis.__chainscopeDiagnosticsProbesInFlight;
+      providers = entry.providers;
+      probesCachedAt = entry.cachedAtIso;
+    }
+  }
 
   const configuredProviders = Object.values(providers).filter((p) => p.configured);
   const onlineProviders = configuredProviders.filter((p) => p.status === "online");
@@ -255,6 +316,8 @@ export async function collectDiagnostics(options: {
       },
     },
     providers,
+    probesCached,
+    probesCachedAt,
     cache: {
       backend: "In-Memory TTL Cache + SQLite Metrics",
       entries: memCacheStats.entries,
@@ -280,9 +343,15 @@ export async function collectDiagnostics(options: {
   };
 }
 
-export async function GET(): Promise<NextResponse> {
+export async function GET(req?: Request): Promise<NextResponse> {
   try {
-    const diagnostics = await collectDiagnostics();
+    let forceRefresh = false;
+    if (req?.url) {
+      const { searchParams } = new URL(req.url);
+      forceRefresh =
+        searchParams.get("refresh") === "1" || searchParams.get("refresh") === "true";
+    }
+    const diagnostics = await collectDiagnostics({ forceRefresh });
     return NextResponse.json(diagnostics, {
       status: 200,
       headers: { "Cache-Control": "no-store, no-cache, must-revalidate, max-age=0" },

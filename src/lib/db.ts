@@ -22,11 +22,11 @@ export interface WatchedWalletInput {
 
 export interface AlertEventRow {
   id: string;
-  wallet_address: string | null;
+  wallet_address: string;
   chain: string | null;
   tx_hash: string;
   event_type: string | null;
-  token_symbol: string | null;
+  token_symbol: string;
   amount_native: number | null;
   amount_usd: number | null;
   timestamp: string;
@@ -124,15 +124,16 @@ export function initSchema(db: DatabaseSync): void {
 
     CREATE TABLE IF NOT EXISTS alert_events (
       id TEXT PRIMARY KEY,
-      wallet_address TEXT,
+      wallet_address TEXT NOT NULL DEFAULT '',
       chain TEXT,
-      tx_hash TEXT UNIQUE,
+      tx_hash TEXT NOT NULL,
       event_type TEXT,
-      token_symbol TEXT,
+      token_symbol TEXT NOT NULL DEFAULT '',
       amount_native REAL,
       amount_usd REAL,
       timestamp TEXT,
-      is_read INTEGER DEFAULT 0
+      is_read INTEGER DEFAULT 0,
+      UNIQUE(wallet_address, tx_hash, token_symbol)
     );
 
     CREATE TABLE IF NOT EXISTS quarantine_logs (
@@ -153,9 +154,66 @@ export function initSchema(db: DatabaseSync): void {
 
     CREATE INDEX IF NOT EXISTS idx_alert_events_wallet ON alert_events(wallet_address);
     CREATE INDEX IF NOT EXISTS idx_alert_events_timestamp ON alert_events(timestamp);
+    CREATE INDEX IF NOT EXISTS idx_alert_events_wallet_tx ON alert_events(wallet_address, tx_hash);
     CREATE INDEX IF NOT EXISTS idx_api_metrics_provider ON api_metrics(provider);
     CREATE INDEX IF NOT EXISTS idx_api_metrics_created_at ON api_metrics(created_at);
     CREATE INDEX IF NOT EXISTS idx_quarantine_created_at ON quarantine_logs(created_at);
+  `);
+
+  migrateAlertEventsCompositeUnique(db);
+}
+
+/**
+ * Safely migrates legacy alert_events tables (which had UNIQUE(tx_hash) alone)
+ * to composite uniqueness UNIQUE(wallet_address, tx_hash, token_symbol).
+ */
+function migrateAlertEventsCompositeUnique(db: DatabaseSync): void {
+  const tableMeta = db
+    .prepare("SELECT sql FROM sqlite_master WHERE type = 'table' AND name = 'alert_events'")
+    .get() as { sql?: string } | undefined;
+
+  const createSql = tableMeta?.sql ?? "";
+  if (!createSql || /UNIQUE\s*\(\s*wallet_address\s*,\s*tx_hash\s*,\s*token_symbol\s*\)/i.test(createSql)) {
+    return;
+  }
+
+  db.exec(`
+    BEGIN;
+    DROP TABLE IF EXISTS alert_events_legacy;
+    ALTER TABLE alert_events RENAME TO alert_events_legacy;
+    CREATE TABLE alert_events (
+      id TEXT PRIMARY KEY,
+      wallet_address TEXT NOT NULL DEFAULT '',
+      chain TEXT,
+      tx_hash TEXT NOT NULL,
+      event_type TEXT,
+      token_symbol TEXT NOT NULL DEFAULT '',
+      amount_native REAL,
+      amount_usd REAL,
+      timestamp TEXT,
+      is_read INTEGER DEFAULT 0,
+      UNIQUE(wallet_address, tx_hash, token_symbol)
+    );
+    INSERT OR IGNORE INTO alert_events (
+      id, wallet_address, chain, tx_hash, event_type, token_symbol, amount_native, amount_usd, timestamp, is_read
+    )
+    SELECT
+      id,
+      COALESCE(wallet_address, ''),
+      chain,
+      tx_hash,
+      event_type,
+      COALESCE(token_symbol, ''),
+      amount_native,
+      amount_usd,
+      timestamp,
+      COALESCE(is_read, 0)
+    FROM alert_events_legacy;
+    DROP TABLE alert_events_legacy;
+    CREATE INDEX IF NOT EXISTS idx_alert_events_wallet ON alert_events(wallet_address);
+    CREATE INDEX IF NOT EXISTS idx_alert_events_timestamp ON alert_events(timestamp);
+    CREATE INDEX IF NOT EXISTS idx_alert_events_wallet_tx ON alert_events(wallet_address, tx_hash);
+    COMMIT;
   `);
 }
 
@@ -285,6 +343,11 @@ export function upsertWatchedWallet(
   db: DatabaseSync = getDb()
 ): WatchedWalletRow {
   const createdAt = input.createdAt ?? new Date().toISOString();
+  const normalizedAddress =
+    input.chain === "ethereum" || input.address.trim().startsWith("0x")
+      ? input.address.trim().toLowerCase()
+      : input.address.trim();
+
   const stmt = db.prepare(`
     INSERT INTO watched_wallets (address, chain, label, min_usd, token_filter, created_at)
     VALUES (?, ?, ?, ?, ?, ?)
@@ -294,26 +357,37 @@ export function upsertWatchedWallet(
       min_usd = excluded.min_usd,
       token_filter = excluded.token_filter
   `);
-  stmt.run(
-    input.address,
+  const res = stmt.run(
+    normalizedAddress,
     input.chain,
     input.label ?? null,
     input.minUsd ?? 0,
     input.tokenFilter ?? null,
     createdAt
   );
-  return getWatchedWallet(input.address, db)!;
+  if (Number(res.changes) < 1) {
+    throw new Error(`SQLite upsertWatchedWallet affected 0 rows for ${normalizedAddress}`);
+  }
+  const saved = getWatchedWallet(normalizedAddress, db);
+  if (!saved) {
+    throw new Error(`SQLite failed to read back watched wallet ${normalizedAddress}`);
+  }
+  checkpointWalQuietly(db);
+  return saved;
 }
 
 export function getWatchedWallet(
   address: string,
   db: DatabaseSync = getDb()
 ): WatchedWalletRow | null {
+  const trimmed = address.trim();
   const row = db
     .prepare(
-      "SELECT address, chain, label, min_usd, token_filter, created_at FROM watched_wallets WHERE address = ?"
+      trimmed.startsWith("0x")
+        ? "SELECT address, chain, label, min_usd, token_filter, created_at FROM watched_wallets WHERE LOWER(address) = LOWER(?)"
+        : "SELECT address, chain, label, min_usd, token_filter, created_at FROM watched_wallets WHERE address = ?"
     )
-    .get(address) as unknown as WatchedWalletRow | undefined;
+    .get(trimmed) as unknown as WatchedWalletRow | undefined;
   return row ?? null;
 }
 
@@ -336,11 +410,29 @@ export function getWatchedWallets(
 }
 
 export function deleteWatchedWallet(address: string, db: DatabaseSync = getDb()): number {
-  const res = db.prepare("DELETE FROM watched_wallets WHERE address = ?").run(address);
+  const trimmed = address.trim();
+  const res = db
+    .prepare(
+      trimmed.startsWith("0x")
+        ? "DELETE FROM watched_wallets WHERE LOWER(address) = LOWER(?)"
+        : "DELETE FROM watched_wallets WHERE address = ?"
+    )
+    .run(trimmed);
+  checkpointWalQuietly(db);
   return Number(res.changes);
 }
 
 // --- alert_events CRUD ---
+
+function normalizeAlertWallet(walletAddress?: string | null): string {
+  const trimmed = (walletAddress ?? "").trim();
+  if (!trimmed) return "";
+  return trimmed.startsWith("0x") ? trimmed.toLowerCase() : trimmed;
+}
+
+function normalizeAlertToken(tokenSymbol?: string | null): string {
+  return (tokenSymbol ?? "").trim().toUpperCase();
+}
 
 export function insertAlertEvent(
   input: AlertEventInput,
@@ -348,34 +440,104 @@ export function insertAlertEvent(
 ): AlertEventRow {
   const timestamp = input.timestamp ?? new Date().toISOString();
   const isRead = input.isRead ? 1 : 0;
+  const walletAddress = normalizeAlertWallet(input.walletAddress);
+  const tokenSymbol = normalizeAlertToken(input.tokenSymbol);
+
   db.prepare(`
     INSERT INTO alert_events (
       id, wallet_address, chain, tx_hash, event_type, token_symbol, amount_native, amount_usd, timestamp, is_read
     ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-    ON CONFLICT(tx_hash) DO UPDATE SET
+    ON CONFLICT(wallet_address, tx_hash, token_symbol) DO UPDATE SET
+      chain = COALESCE(excluded.chain, alert_events.chain),
       event_type = excluded.event_type,
-      token_symbol = excluded.token_symbol,
       amount_native = excluded.amount_native,
       amount_usd = excluded.amount_usd,
       timestamp = excluded.timestamp
   `).run(
     input.id,
-    input.walletAddress ?? null,
+    walletAddress,
     input.chain ?? null,
     input.txHash,
     input.eventType ?? null,
-    input.tokenSymbol ?? null,
+    tokenSymbol,
     input.amountNative ?? null,
     input.amountUsd ?? null,
     timestamp,
     isRead
   );
 
-  return db
+  const row = db
     .prepare(
-      "SELECT id, wallet_address, chain, tx_hash, event_type, token_symbol, amount_native, amount_usd, timestamp, is_read FROM alert_events WHERE tx_hash = ?"
+      "SELECT id, wallet_address, chain, tx_hash, event_type, token_symbol, amount_native, amount_usd, timestamp, is_read FROM alert_events WHERE wallet_address = ? AND tx_hash = ? AND token_symbol = ?"
     )
-    .get(input.txHash) as unknown as AlertEventRow;
+    .get(walletAddress, input.txHash, tokenSymbol) as unknown as AlertEventRow;
+
+  checkpointWalQuietly(db);
+  return row;
+}
+
+export function insertAlertEventIfNew(
+  input: AlertEventInput,
+  db: DatabaseSync = getDb()
+): { inserted: boolean; row: AlertEventRow } {
+  const timestamp = input.timestamp ?? new Date().toISOString();
+  const isRead = input.isRead ? 1 : 0;
+  const walletAddress = normalizeAlertWallet(input.walletAddress);
+  const tokenSymbol = normalizeAlertToken(input.tokenSymbol);
+
+  const res = db
+    .prepare(`
+      INSERT INTO alert_events (
+        id, wallet_address, chain, tx_hash, event_type, token_symbol, amount_native, amount_usd, timestamp, is_read
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+      ON CONFLICT(wallet_address, tx_hash, token_symbol) DO NOTHING
+    `)
+    .run(
+      input.id,
+      walletAddress,
+      input.chain ?? null,
+      input.txHash,
+      input.eventType ?? null,
+      tokenSymbol,
+      input.amountNative ?? null,
+      input.amountUsd ?? null,
+      timestamp,
+      isRead
+    );
+
+  const inserted = Number(res.changes) > 0;
+  const row = db
+    .prepare(
+      "SELECT id, wallet_address, chain, tx_hash, event_type, token_symbol, amount_native, amount_usd, timestamp, is_read FROM alert_events WHERE wallet_address = ? AND tx_hash = ? AND token_symbol = ?"
+    )
+    .get(walletAddress, input.txHash, tokenSymbol) as unknown as AlertEventRow;
+
+  if (inserted) {
+    checkpointWalQuietly(db);
+  }
+  return { inserted, row };
+}
+
+export function getStoredAlertTxHashesForWallet(
+  walletAddress: string,
+  chain?: string,
+  db: DatabaseSync = getDb()
+): Set<string> {
+  const normalized = normalizeAlertWallet(walletAddress);
+  const rows = (
+    chain
+      ? db
+          .prepare(
+            "SELECT DISTINCT tx_hash FROM alert_events WHERE LOWER(wallet_address) = LOWER(?) AND chain = ?"
+          )
+          .all(normalized, chain)
+      : db
+          .prepare(
+            "SELECT DISTINCT tx_hash FROM alert_events WHERE LOWER(wallet_address) = LOWER(?)"
+          )
+          .all(normalized)
+  ) as Array<{ tx_hash: string }>;
+  return new Set(rows.map((r) => r.tx_hash));
 }
 
 export function getAlertEvents(
@@ -383,6 +545,8 @@ export function getAlertEvents(
     walletAddress?: string;
     chain?: string;
     unreadOnly?: boolean;
+    minUsd?: number;
+    token?: string;
     limit?: number;
   } = {},
   db: DatabaseSync = getDb()
@@ -391,8 +555,8 @@ export function getAlertEvents(
   const params: Array<string | number> = [];
 
   if (options.walletAddress) {
-    conditions.push("wallet_address = ?");
-    params.push(options.walletAddress);
+    conditions.push("LOWER(wallet_address) = LOWER(?)");
+    params.push(options.walletAddress.trim());
   }
   if (options.chain) {
     conditions.push("chain = ?");
@@ -400,6 +564,14 @@ export function getAlertEvents(
   }
   if (options.unreadOnly) {
     conditions.push("is_read = 0");
+  }
+  if (typeof options.minUsd === "number" && Number.isFinite(options.minUsd) && options.minUsd > 0) {
+    conditions.push("amount_usd IS NOT NULL AND amount_usd >= ?");
+    params.push(options.minUsd);
+  }
+  if (options.token && options.token.trim() !== "" && options.token.trim().toUpperCase() !== "ALL") {
+    conditions.push("UPPER(token_symbol) = UPPER(?)");
+    params.push(options.token.trim());
   }
 
   const whereClause = conditions.length > 0 ? `WHERE ${conditions.join(" AND ")}` : "";
@@ -424,11 +596,28 @@ export function markAlertEventRead(
   const res = db
     .prepare("UPDATE alert_events SET is_read = ? WHERE id = ?")
     .run(isRead ? 1 : 0, id);
+  checkpointWalQuietly(db);
+  return Number(res.changes);
+}
+
+export function markAllAlertEventsRead(
+  isRead = true,
+  walletAddress?: string,
+  db: DatabaseSync = getDb()
+): number {
+  const targetState = isRead ? 1 : 0;
+  const res = walletAddress
+    ? db
+        .prepare("UPDATE alert_events SET is_read = ? WHERE LOWER(wallet_address) = LOWER(?)")
+        .run(targetState, walletAddress.trim())
+    : db.prepare("UPDATE alert_events SET is_read = ?").run(targetState);
+  checkpointWalQuietly(db);
   return Number(res.changes);
 }
 
 export function clearAlertEvents(db: DatabaseSync = getDb()): number {
   const res = db.prepare("DELETE FROM alert_events").run();
+  checkpointWalQuietly(db);
   return Number(res.changes);
 }
 

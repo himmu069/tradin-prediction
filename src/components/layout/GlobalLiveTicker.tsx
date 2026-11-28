@@ -1,6 +1,7 @@
 "use client";
 
 import { useLivePrices, formatTickerChange } from "@/utils/useLivePrices";
+import { useNetworkStats } from "@/utils/useNetworkStats";
 import { SlidingNumber } from "@/components/motion-primitives/sliding-number";
 
 interface GlobalLiveTickerProps {
@@ -10,11 +11,30 @@ interface GlobalLiveTickerProps {
 
 export function GlobalLiveTicker({ onSelectAsset, activeAsset }: GlobalLiveTickerProps) {
   const { prices, wsStatus, refreshPrices } = useLivePrices();
+  const { stats: networkStats, loading: networkLoading, refresh: refreshNetwork } = useNetworkStats();
+
+  const ethGasLabel =
+    networkStats?.ethereum.status === "online" && networkStats.ethereum.gasGwei !== null
+      ? `${networkStats.ethereum.gasGwei} Gwei`
+      : networkLoading
+      ? "..."
+      : "Unavailable";
+
+  const ethBlockLabel =
+    networkStats?.ethereum.status === "online" && networkStats.ethereum.blockNumber !== null
+      ? `#${networkStats.ethereum.blockNumber.toLocaleString()}`
+      : null;
+
+  const solTpsLabel =
+    networkStats?.solana.status === "online" && networkStats.solana.tps !== null
+      ? `${networkStats.solana.tps.toLocaleString()} TPS`
+      : networkLoading
+      ? "..."
+      : "Unavailable";
 
   const btcChange = formatTickerChange(prices.BTC.change24h);
   const ethChange = formatTickerChange(prices.ETH.change24h);
   const solChange = formatTickerChange(prices.SOL.change24h);
-  const usdtChange = formatTickerChange(prices.USDT.change24h);
 
   const getTickPulseClass = (tickDirection: "up" | "down" | null) => {
     if (tickDirection === "up") {
@@ -69,9 +89,9 @@ export function GlobalLiveTicker({ onSelectAsset, activeAsset }: GlobalLiveTicke
         {/* ETH/USD */}
         <button
           type="button"
-          onClick={() => onSelectAsset?.("WETH")}
+          onClick={() => onSelectAsset?.("ETH")}
           className={`flex items-center space-x-1.5 hover:text-[#6b9e75] shrink-0 transition-colors cursor-pointer ${
-            activeAsset === "WETH" ? "text-[#6b9e75] font-bold" : ""
+            activeAsset === "ETH" || activeAsset === "WETH" ? "text-[#6b9e75] font-bold" : ""
           }`}
           title="Ethereum (ETH / USD)"
         >
@@ -128,42 +148,54 @@ export function GlobalLiveTicker({ onSelectAsset, activeAsset }: GlobalLiveTicke
           )}
         </button>
 
-        {/* USDT / USDC */}
-        <button
-          type="button"
-          onClick={() => onSelectAsset?.("USDT")}
-          className={`flex items-center space-x-1.5 hover:text-[#6b9e75] shrink-0 transition-colors cursor-pointer ${
-            activeAsset === "USDT" ? "text-[#6b9e75] font-bold" : ""
-          }`}
-          title="USDC/USDT Spot Rate"
+        {/* USDC/USDT Spot Peg */}
+        <div
+          className="flex items-center space-x-1.5 shrink-0"
+          title="Live Binance USDC/USDT Spot Rate"
         >
-          <span className="text-[#8aa2b2]">USDT</span>
+          <span className="text-[#8aa2b2]">USDC/USDT</span>
           <span className={`font-bold font-mono inline-flex items-center ${getTickPulseClass(prices.USDT.tickDirection)}`}>
             {prices.USDT.lastUpdated > 0 ? (
-              <>
-                <span>$</span>
-                <SlidingNumber value={Number(prices.USDT.price.toFixed(2))} />
-              </>
+              <span>${prices.USDT.price.toFixed(4)}</span>
             ) : (
-              <span>...</span>
+              <span>{wsStatus === "disconnected" ? "Unavailable" : "..."}</span>
             )}
           </span>
-          {prices.USDT.lastUpdated > 0 && (
-            <span
-              className={`font-bold font-mono ${
-                usdtChange.isPositive ? "text-[#6b9e75]" : "text-[#8aa2b2]"
-              }`}
-            >
-              {usdtChange.text}
-            </span>
-          )}
-        </button>
+        </div>
       </div>
 
-      {/* Right: Connection Status */}
-      <div className="flex items-center space-x-4 shrink-0 text-[#8aa2b2]">
-        <span className="hidden sm:inline">Mainnet: SOL &amp; ETH</span>
-        <span className="hidden sm:inline text-[#b2c8cd]">|</span>
+      {/* Right: Live Chain Telemetry & Market Feed Status */}
+      <div className="flex items-center space-x-3 shrink-0 text-[#8aa2b2]">
+        <button
+          type="button"
+          onClick={() => void refreshNetwork()}
+          className="hidden md:inline-flex items-center space-x-2 hover:text-[#101912] cursor-pointer transition-colors"
+          title="Click to refresh live Ethereum & Solana network stats (30s cache)"
+        >
+          <span>
+            ETH Gas:{" "}
+            <strong
+              className={
+                ethGasLabel === "Unavailable" ? "text-[#b91c1c]" : "text-[#101912]"
+              }
+            >
+              {ethGasLabel}
+            </strong>
+            {ethBlockLabel ? <span className="text-[#8aa2b2] ml-1">({ethBlockLabel})</span> : null}
+          </span>
+          <span className="text-[#b2c8cd]">|</span>
+          <span>
+            SOL:{" "}
+            <strong
+              className={
+                solTpsLabel === "Unavailable" ? "text-[#b91c1c]" : "text-[#101912]"
+              }
+            >
+              {solTpsLabel}
+            </strong>
+          </span>
+        </button>
+        <span className="hidden md:inline text-[#b2c8cd]">|</span>
 
         {wsStatus === "connected" && (
           <span

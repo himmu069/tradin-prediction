@@ -33,8 +33,9 @@ export function DegradedEventsFeed({ apiUrl }: DegradedEventsFeedProps): React.J
   useEffect((): (() => void) => {
     void fetchEvents();
     const interval = setInterval((): void => {
+      if (typeof document !== "undefined" && document.hidden) return;
       void fetchEvents();
-    }, 6000);
+    }, 20000);
     return (): void => clearInterval(interval);
   }, [fetchEvents]);
 

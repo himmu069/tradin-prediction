@@ -13,6 +13,7 @@ import {
   BarChart3,
 } from "lucide-react";
 import { useChainScope } from "@/utils/store";
+import { useNetworkStats } from "@/utils/useNetworkStats";
 import { AnimatedBackground } from "@/components/motion-primitives/animated-background";
 
 interface SidebarProps {
@@ -23,6 +24,28 @@ export function Sidebar({ currentModule }: SidebarProps) {
   const pathname = usePathname();
   const [mobileOpen, setMobileOpen] = useState<boolean>(false);
   const { setActiveChain } = useChainScope();
+  const { stats: networkStats, loading: networkLoading } = useNetworkStats();
+
+  const ethGasText =
+    networkStats?.ethereum.status === "online" && networkStats.ethereum.gasGwei !== null
+      ? `${networkStats.ethereum.gasGwei} Gwei`
+      : networkLoading
+      ? "Probing..."
+      : "Unavailable";
+
+  const ethBlockText =
+    networkStats?.ethereum.status === "online" && networkStats.ethereum.blockNumber !== null
+      ? `#${networkStats.ethereum.blockNumber.toLocaleString()}`
+      : networkLoading
+      ? "Probing..."
+      : "Unavailable";
+
+  const solTpsText =
+    networkStats?.solana.status === "online" && networkStats.solana.tps !== null
+      ? `${networkStats.solana.tps.toLocaleString()} TPS`
+      : networkLoading
+      ? "Probing..."
+      : "Unavailable";
 
   const isWalletPerformance =
     currentModule === "profiler" ||
@@ -242,9 +265,27 @@ export function Sidebar({ currentModule }: SidebarProps) {
                 </Link>
               </div>
               <div className="text-[11px] text-[#8aa2b2] font-mono space-y-0.5">
-                <div>Chains: Solana &amp; Ethereum</div>
-                <div>Store: SQLite (node:sqlite)</div>
-                <div>Validation: Zod Quarantine</div>
+                <div className="flex justify-between">
+                  <span>ETH Gas:</span>
+                  <span className={ethGasText === "Unavailable" ? "text-[#b91c1c] font-semibold" : "text-[#101912] font-semibold"}>
+                    {ethGasText}
+                  </span>
+                </div>
+                <div className="flex justify-between">
+                  <span>ETH Block:</span>
+                  <span className={ethBlockText === "Unavailable" ? "text-[#b91c1c] font-semibold" : "text-[#101912] font-semibold"}>
+                    {ethBlockText}
+                  </span>
+                </div>
+                <div className="flex justify-between">
+                  <span>SOL Throughput:</span>
+                  <span className={solTpsText === "Unavailable" ? "text-[#b91c1c] font-semibold" : "text-[#101912] font-semibold"}>
+                    {solTpsText}
+                  </span>
+                </div>
+                <div className="pt-1 border-t border-[#b2c8cd]/50 text-[10px]">
+                  Store: SQLite (node:sqlite)
+                </div>
               </div>
             </div>
           </div>
