@@ -25,6 +25,8 @@ export const APP_ROUTES = {
     VOLATILITY: '/api/volatility',
     WALLETS: '/api/wallets',
     TRANSFERS: '/api/transfers',
+    SCREENER_ANALYZE: '/api/screener/analyze',
+    SCREENER_HISTORY: '/api/screener/history',
     EXPORT: (format: 'csv' | 'json', type: 'signals' | 'entities') =>
       `/api/export?format=${format}&type=${type}`,
   },

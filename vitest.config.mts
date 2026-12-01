@@ -21,6 +21,14 @@ export default defineConfig({
         replacement: path.resolve(import.meta.dirname, "./src/lib/wallet-analytics.ts"),
       },
       {
+        find: "@/lib/goplus",
+        replacement: path.resolve(import.meta.dirname, "./src/lib/goplus.ts"),
+      },
+      {
+        find: "@/lib/contract-risk",
+        replacement: path.resolve(import.meta.dirname, "./src/lib/contract-risk.ts"),
+      },
+      {
         find: "@/lib/utils",
         replacement: path.resolve(import.meta.dirname, "./src/lib/utils.ts"),
       },

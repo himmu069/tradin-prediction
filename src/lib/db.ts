@@ -92,8 +92,41 @@ export interface DatabaseHealth {
     alertEvents: number;
     quarantineLogs: number;
     apiMetrics: number;
+    contractScans: number;
   };
   error?: string;
+}
+
+export interface ContractScanRow {
+  id: string;
+  chain: string;
+  address: string;
+  token_name: string | null;
+  token_symbol: string | null;
+  risk_score: number;
+  verdict: string;
+  is_honeypot: number;
+  buy_tax: number | null;
+  sell_tax: number | null;
+  liquidity_usd: number | null;
+  result_json: string;
+  created_at: string;
+}
+
+export interface ContractScanInput {
+  id: string;
+  chain: string;
+  address: string;
+  tokenName?: string | null;
+  tokenSymbol?: string | null;
+  riskScore: number;
+  verdict: string;
+  isHoneypot: boolean;
+  buyTax?: number | null;
+  sellTax?: number | null;
+  liquidityUsd?: number | null;
+  resultJson: string;
+  createdAt?: string;
 }
 
 const DEFAULT_DB_PATH = path.resolve(process.cwd(), "data", "chainscope.db");
@@ -152,12 +185,30 @@ export function initSchema(db: DatabaseSync): void {
       created_at TEXT
     );
 
+    CREATE TABLE IF NOT EXISTS contract_scans (
+      id TEXT PRIMARY KEY,
+      chain TEXT NOT NULL,
+      address TEXT NOT NULL,
+      token_name TEXT,
+      token_symbol TEXT,
+      risk_score INTEGER NOT NULL,
+      verdict TEXT NOT NULL,
+      is_honeypot INTEGER NOT NULL DEFAULT 0,
+      buy_tax REAL,
+      sell_tax REAL,
+      liquidity_usd REAL,
+      result_json TEXT NOT NULL,
+      created_at TEXT NOT NULL
+    );
+
     CREATE INDEX IF NOT EXISTS idx_alert_events_wallet ON alert_events(wallet_address);
     CREATE INDEX IF NOT EXISTS idx_alert_events_timestamp ON alert_events(timestamp);
     CREATE INDEX IF NOT EXISTS idx_alert_events_wallet_tx ON alert_events(wallet_address, tx_hash);
     CREATE INDEX IF NOT EXISTS idx_api_metrics_provider ON api_metrics(provider);
     CREATE INDEX IF NOT EXISTS idx_api_metrics_created_at ON api_metrics(created_at);
     CREATE INDEX IF NOT EXISTS idx_quarantine_created_at ON quarantine_logs(created_at);
+    CREATE INDEX IF NOT EXISTS idx_contract_scans_chain_addr ON contract_scans(chain, address);
+    CREATE INDEX IF NOT EXISTS idx_contract_scans_created_at ON contract_scans(created_at);
   `);
 
   migrateAlertEventsCompositeUnique(db);
@@ -314,6 +365,9 @@ export function checkDatabaseHealth(db: DatabaseSync = getDb()): DatabaseHealth 
     const metricsCount = (
       db.prepare("SELECT COUNT(*) AS count FROM api_metrics").get() as { count: number }
     ).count;
+    const contractScansCount = (
+      db.prepare("SELECT COUNT(*) AS count FROM contract_scans").get() as { count: number }
+    ).count;
 
     return {
       ok: true,
@@ -324,6 +378,7 @@ export function checkDatabaseHealth(db: DatabaseSync = getDb()): DatabaseHealth 
         alertEvents: alertCount,
         quarantineLogs: quarantineCount,
         apiMetrics: metricsCount,
+        contractScans: contractScansCount,
       },
     };
   } catch (err) {
@@ -819,5 +874,111 @@ export function getApiMetricsSummary(db: DatabaseSync = getDb()): ApiMetricsSumm
 
 export function clearApiMetrics(db: DatabaseSync = getDb()): number {
   const res = db.prepare("DELETE FROM api_metrics").run();
+  return Number(res.changes);
+}
+
+// --- contract_scans CRUD ---
+
+export function insertContractScan(
+  input: ContractScanInput,
+  db: DatabaseSync = getDb()
+): ContractScanRow {
+  const createdAt = input.createdAt ?? new Date().toISOString();
+  const normalizedAddr =
+    input.chain === "ethereum" || input.address.trim().startsWith("0x")
+      ? input.address.trim().toLowerCase()
+      : input.address.trim();
+
+  const res = db
+    .prepare(`
+      INSERT INTO contract_scans (
+        id, chain, address, token_name, token_symbol, risk_score, verdict,
+        is_honeypot, buy_tax, sell_tax, liquidity_usd, result_json, created_at
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+    `)
+    .run(
+      input.id,
+      input.chain,
+      normalizedAddr,
+      input.tokenName ?? null,
+      input.tokenSymbol ?? null,
+      Math.round(input.riskScore),
+      input.verdict,
+      input.isHoneypot ? 1 : 0,
+      input.buyTax ?? null,
+      input.sellTax ?? null,
+      input.liquidityUsd ?? null,
+      input.resultJson,
+      createdAt
+    );
+
+  if (Number(res.changes) !== 1) {
+    throw new Error(`SQLite INSERT into contract_scans affected 0 rows for ${normalizedAddr}`);
+  }
+
+  const row = getContractScanById(input.id, db);
+  if (!row) {
+    throw new Error(`SQLite failed to read back inserted contract_scans row ${input.id}`);
+  }
+  checkpointWalQuietly(db);
+  return row;
+}
+
+export function getContractScans(
+  limit = 25,
+  chain?: string,
+  db: DatabaseSync = getDb()
+): ContractScanRow[] {
+  const safeLimit = Math.max(1, Math.min(limit, 200));
+  if (chain) {
+    return db
+      .prepare(`
+        SELECT id, chain, address, token_name, token_symbol, risk_score, verdict,
+               is_honeypot, buy_tax, sell_tax, liquidity_usd, result_json, created_at
+        FROM contract_scans
+        WHERE chain = ?
+        ORDER BY created_at DESC
+        LIMIT ?
+      `)
+      .all(chain, safeLimit) as unknown as ContractScanRow[];
+  }
+  return db
+    .prepare(`
+      SELECT id, chain, address, token_name, token_symbol, risk_score, verdict,
+             is_honeypot, buy_tax, sell_tax, liquidity_usd, result_json, created_at
+      FROM contract_scans
+      ORDER BY created_at DESC
+      LIMIT ?
+    `)
+    .all(safeLimit) as unknown as ContractScanRow[];
+}
+
+export function getContractScanById(
+  id: string,
+  db: DatabaseSync = getDb()
+): ContractScanRow | null {
+  const row = db
+    .prepare(`
+      SELECT id, chain, address, token_name, token_symbol, risk_score, verdict,
+             is_honeypot, buy_tax, sell_tax, liquidity_usd, result_json, created_at
+      FROM contract_scans
+      WHERE id = ?
+    `)
+    .get(id) as unknown as ContractScanRow | undefined;
+  return row ?? null;
+}
+
+export function deleteContractScan(
+  id: string,
+  db: DatabaseSync = getDb()
+): number {
+  const res = db.prepare("DELETE FROM contract_scans WHERE id = ?").run(id);
+  checkpointWalQuietly(db);
+  return Number(res.changes);
+}
+
+export function clearContractScans(db: DatabaseSync = getDb()): number {
+  const res = db.prepare("DELETE FROM contract_scans").run();
+  checkpointWalQuietly(db);
   return Number(res.changes);
 }

@@ -5,7 +5,7 @@ import { Layout } from "@/components/layout/Layout";
 import { WalletProfiler } from "@/modules/module-b";
 import { WalletWatchDashboard } from "@/modules/module-c";
 import { TestingErrorTerminal } from "@/modules/module-a";
-import { ContractScreenerPlaceholder } from "@/components/ContractScreenerPlaceholder";
+import { ContractScreener } from "@/modules/module-2";
 import { useChainScope } from "@/utils/store";
 import { TransitionPanel } from "@/components/motion-primitives/transition-panel";
 
@@ -15,8 +15,17 @@ function UnifiedDashboardContent() {
   const { activeModule, activeChain, setActiveChain } = useChainScope();
   const activeIndex = Math.max(0, MODULE_ORDER.indexOf(activeModule as (typeof MODULE_ORDER)[number]));
 
+  const currentLayoutModule =
+    activeModule === "profiler"
+      ? activeChain
+      : activeModule === "testing-lab"
+      ? "testing-lab"
+      : activeModule === "screener"
+      ? "screener"
+      : "walletwatch";
+
   return (
-    <Layout currentModule={activeModule === "profiler" ? activeChain : activeModule === "testing-lab" ? "testing-lab" : "walletwatch"}>
+    <Layout currentModule={currentLayoutModule}>
       <TransitionPanel
         activeIndex={activeIndex}
         transition={{ duration: 0.18, ease: "easeInOut" }}
@@ -29,7 +38,7 @@ function UnifiedDashboardContent() {
         <WalletWatchDashboard hideSidebar />
         <WalletProfiler chain={activeChain} onChainChange={setActiveChain} hideSidebar />
         <TestingErrorTerminal hideHeader />
-        <ContractScreenerPlaceholder />
+        <ContractScreener hideSidebar />
       </TransitionPanel>
     </Layout>
   );
@@ -42,4 +51,3 @@ export default function RootPage() {
     </Suspense>
   );
 }
-

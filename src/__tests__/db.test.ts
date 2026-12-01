@@ -7,13 +7,17 @@ import {
   checkDatabaseHealth,
   clearAlertEvents,
   clearApiMetrics,
+  clearContractScans,
   clearQuarantineLogs,
   countQuarantineLogs,
   createDatabase,
+  deleteContractScan,
   deleteQuarantineLog,
   deleteWatchedWallet,
   getAlertEvents,
   getApiMetricsSummary,
+  getContractScanById,
+  getContractScans,
   getQuarantineLogs,
   getRecentApiMetrics,
   getWatchedWallet,
@@ -21,6 +25,7 @@ import {
   getStoredAlertTxHashesForWallet,
   insertAlertEvent,
   insertAlertEventIfNew,
+  insertContractScan,
   insertQuarantineLog,
   markAlertEventRead,
   markAllAlertEventsRead,
@@ -66,6 +71,7 @@ describe("src/lib/db.ts SQLite layer", () => {
     expect(tableNames).toContain("alert_events");
     expect(tableNames).toContain("quarantine_logs");
     expect(tableNames).toContain("api_metrics");
+    expect(tableNames).toContain("contract_scans");
 
     const health = checkDatabaseHealth(db);
     expect(health.ok).toBe(true);
@@ -75,7 +81,31 @@ describe("src/lib/db.ts SQLite layer", () => {
       alertEvents: 0,
       quarantineLogs: 0,
       apiMetrics: 0,
+      contractScans: 0,
     });
+
+    const scan = insertContractScan(
+      {
+        id: "scan-test-1",
+        chain: "ethereum",
+        address: "0xdac17f958d2ee523a2206206994597c13d831ec7",
+        tokenName: "Tether USD",
+        tokenSymbol: "USDT",
+        riskScore: 32,
+        verdict: "CAUTION",
+        isHoneypot: false,
+        buyTax: 0,
+        sellTax: 0,
+        liquidityUsd: 1000000,
+        resultJson: JSON.stringify({ ok: true }),
+      },
+      db
+    );
+    expect(scan.token_symbol).toBe("USDT");
+    expect(getContractScans(10, undefined, db)).toHaveLength(1);
+    expect(getContractScanById("scan-test-1", db)?.verdict).toBe("CAUTION");
+    expect(deleteContractScan("scan-test-1", db)).toBe(1);
+    expect(clearContractScans(db)).toBe(0);
   });
 
   it("initializes file-backed database inside a new directory", () => {

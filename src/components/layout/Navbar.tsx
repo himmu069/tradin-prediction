@@ -11,6 +11,7 @@ import {
   Play,
   Terminal,
   BarChart3,
+  ShieldAlert,
 } from "lucide-react";
 import { useChainScope } from "@/utils/store";
 import { playChime } from "@/utils/audio";
@@ -38,6 +39,8 @@ export function Navbar(): React.JSX.Element {
       ? "profiler"
       : pathname === "/leaderboard"
       ? "leaderboard"
+      : pathname.startsWith("/contract-screener") || (pathname === "/" && activeModule === "screener")
+      ? "screener"
       : pathname.startsWith("/testing-lab") || pathname === "/diagnostics" || (pathname === "/" && activeModule === "testing-lab")
       ? "testing-lab"
       : activeModule;
@@ -125,6 +128,19 @@ export function Navbar(): React.JSX.Element {
             <span className="flex items-center space-x-2">
               <BarChart3 className="w-3.5 h-3.5 shrink-0" />
               <span>Leaderboard</span>
+            </span>
+          </button>
+
+          {/* Module 2c: Contract Screener */}
+          <button
+            type="button"
+            data-id="screener"
+            onClick={() => handleModuleClick("screener", "/contract-screener")}
+            className="flex items-center space-x-2 px-3 py-1.5 rounded-lg font-semibold transition-colors cursor-pointer whitespace-nowrap data-[checked=true]:text-[#ffffff] text-[#101912] hover:text-[#101912]"
+          >
+            <span className="flex items-center space-x-2">
+              <ShieldAlert className="w-3.5 h-3.5 shrink-0" />
+              <span>Contract Screener</span>
             </span>
           </button>
 
